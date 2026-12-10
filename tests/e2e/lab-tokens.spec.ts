@@ -4,9 +4,9 @@ import tokens from "../../src/styles/tokens.json";
 const colours = tokens.color.tokens.map((token) => token.name);
 const typeStyles = tokens.type.groups.flatMap((group) => group.styles.map((style) => style.name));
 
-test.describe("dev home", () => {
+test.describe("lab: tokens", () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/lab/tokens");
   });
 
   test("is a dev page: titled Tokens and kept out of search", async ({ page }) => {
@@ -19,7 +19,7 @@ test.describe("dev home", () => {
     for (const theme of ["dark", "light"]) {
       const panel = page.locator(`main [data-theme="${theme}"]`);
       await expect(panel.locator('[data-section="color"] [data-token]')).toHaveCount(colours.length);
-      for (const name of ["ground", "ink", "accent", "cube-orange"]) {
+      for (const name of ["ground", "ink", "accent", "cube-stone", "carve-groove"]) {
         await expect(panel.locator(`[data-section="color"] [data-token="${name}"]`)).toBeVisible();
       }
     }
@@ -70,19 +70,23 @@ test.describe("dev home", () => {
       });
 
     expect(await computed("hero")).toEqual({
-      family: "Bricolage Grotesque",
+      family: "Marcellus",
       size: "72px",
       lineHeight: "72px",
-      weight: "300",
-      tracking: "-1.44px",
-      variation: '"opsz" 96',
+      weight: "400",
+      tracking: "normal",
+      variation: "normal",
     });
     expect(await computed("body")).toMatchObject({ family: "Instrument Sans", size: "16px", lineHeight: "24px", weight: "400" });
     expect(await computed("label")).toMatchObject({ family: "Geist Mono", size: "12px", lineHeight: "16px", weight: "500", tracking: "0.96px" });
   });
 
-  test("links to the lab", async ({ page }) => {
-    await page.getByRole("link", { name: "Lab" }).click();
+  test("shows the seam mark's tokens", async ({ page }) => {
+    await expect(page.locator('[data-section="mark"] [data-token="mark-path"]')).toContainText("M83 17 H17 V50 L50 70 L83 50 V83 H17");
+  });
+
+  test("links back to the lab", async ({ page }) => {
+    await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Lab" }).click();
     await expect(page).toHaveURL(/\/lab$/);
   });
 });

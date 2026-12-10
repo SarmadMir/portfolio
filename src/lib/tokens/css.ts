@@ -7,7 +7,10 @@ import { FONT_FAMILIES, THEMES, type FontFamilyId, type TokenModel, type TokenSe
  *   3. @theme: the Tailwind aliases from the design system's build notes (plus the
  *      type scale and shadows), with the colour, font, text, radius, shadow and
  *      ease namespaces reset so nothing outside the system has a utility,
- *   4. @utility t-*: one transition-duration utility per duration token.
+ *   4. @utility t-*: one transition-duration utility per duration token,
+ *   5. @utility type-*: one utility per type role, face included.
+ * The grain (one SVG turbulence tile as a data URI) is derived from the
+ * material tokens and declared with the constants.
  */
 
 /** The colours the build notes expose as utilities (bg-ground, text-ink-2, border-line …). */
@@ -56,6 +59,31 @@ function fallbackFonts(model: TokenModel, family: FontFamilyId): string {
 /** next/font sets --font-<role> on <html>; the system's fallbacks follow it. */
 function fontStack(model: TokenModel, family: FontFamilyId): string {
   return `var(--font-${family}), ${fallbackFonts(model, family)}`;
+}
+
+/** The value of one unthemed token. */
+function constantValue(model: TokenModel, id: string, name: string): string {
+  const token = section(model, id).tokens.find((candidate) => candidate.name === name);
+  if (!token) throw new Error(`tokens.json: the ${id} token "${name}" is missing`);
+  return token.value[THEMES[0]];
+}
+
+/**
+ * The stone's grain: one tile of fractal noise, greyscale, as a data URI.
+ * Every surface shares it (the README's .stone and .frost recipes), so it is
+ * declared once. A fixed pixel size: it never scales with its element.
+ */
+export function grainDataUri(model: TokenModel): string {
+  const tile = Number.parseFloat(constantValue(model, "material", "grain-tile"));
+  const frequency = constantValue(model, "material", "grain-frequency");
+  const svg =
+    `<svg xmlns='http://www.w3.org/2000/svg' width='${tile}' height='${tile}'>` +
+    `<filter id='g'><feTurbulence type='fractalNoise' baseFrequency='${frequency}' numOctaves='2' stitchTiles='stitch'/>` +
+    `<feColorMatrix type='saturate' values='0'/></filter>` +
+    `<rect width='100%' height='100%' filter='url(#g)'/></svg>`;
+  // Only what a CSS url("…") cannot carry is escaped, so the tile stays small.
+  const encoded = svg.replace(/%/g, "%25").replace(/#/g, "%23").replace(/</g, "%3C").replace(/>/g, "%3E");
+  return `url("data:image/svg+xml,${encoded}")`;
 }
 
 function section(model: TokenModel, id: string): TokenSection {
@@ -114,6 +142,7 @@ export function renderTokensCss(model: TokenModel): string {
       ...part.tokens.map((token) => `${token.variable}: ${token.value[THEMES[0]]};`),
     ]),
     ["/* type scale */", ...styles.flatMap((style) => typeStyleVariables(style).map(([name, value]) => `${name}: ${value};`))],
+    ["/* derived: the grain tile (material tokens) */", `--grain: ${grainDataUri(model)};`],
   ]);
 
   const alias = (name: string) => `--${name}: var(--${name});`;
@@ -152,5 +181,22 @@ export function renderTokensCss(model: TokenModel): string {
     return `@utility t-${step} {\n  transition-duration: var(--${name});\n}`;
   });
 
-  return [header, ...themeRules, constants, themeAliases, themeValues, ...utilities].join("\n\n") + "\n";
+  // One utility per type role: face, size, line height, weight and tracking together.
+  const typeUtilities = model.typeGroups.flatMap((group) =>
+    group.styles.map((style) => {
+      const base = `--text-${style.name}`;
+      const lines = [
+        `font-family: ${fontStack(model, group.family)};`,
+        `font-size: var(${base});`,
+        `line-height: var(${base}--line-height);`,
+        `font-weight: var(${base}--font-weight);`,
+        `letter-spacing: ${style.letterSpacing === undefined ? "0" : `var(${base}--letter-spacing)`};`,
+        // The display face has one weight and no italic: the browser must never fake either.
+        ...(group.family === "display" ? ["font-synthesis: none;"] : []),
+      ];
+      return `@utility type-${style.name} {\n${lines.map((line) => `  ${line}`).join("\n")}\n}`;
+    }),
+  );
+
+  return [header, ...themeRules, constants, themeAliases, themeValues, ...utilities, ...typeUtilities].join("\n\n") + "\n";
 }

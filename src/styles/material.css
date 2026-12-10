@@ -1,0 +1,64 @@
+/*
+ * Material: the README's two recipes. Every ground and surface is matte stone
+ * (colour, then the grain, then content); frosted slate is the same stone made
+ * translucent, for the taskbar, its pill and the lens only.
+ * Nothing here moves: colour, grain, edge and blur are static. Frosted slate
+ * changes position, size and radius, never its blur.
+ */
+
+/* The grain layer on its own, for an element that is nothing but grain. */
+@utility grain {
+  pointer-events: none;
+  background-image: var(--grain);
+  background-size: var(--grain-tile) var(--grain-tile);
+  opacity: var(--grain-opacity);
+  mix-blend-mode: overlay;
+}
+
+/* Raised stone. --stone picks another fill (surface-2); the default is surface. */
+@utility stone {
+  position: relative;
+  background-color: var(--stone, var(--surface));
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    background-image: var(--grain);
+    background-size: var(--grain-tile) var(--grain-tile);
+    opacity: var(--grain-opacity);
+    mix-blend-mode: overlay;
+  }
+}
+
+/*
+ * Frosted slate: surface at 72% over a soft blur, the grain on top, a cut edge,
+ * no specular. --frost-shadow swaps the shadow (the pill's); the default is
+ * shadow-frost, whose inset line is the cut edge.
+ */
+@utility frost {
+  position: relative;
+  background-color: var(--frost-tint);
+  border: 1px solid var(--frost-border);
+  box-shadow: var(--frost-shadow, var(--shadow-frost));
+  backdrop-filter: blur(var(--frost-blur)) saturate(var(--frost-saturate));
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    background-image: var(--grain);
+    background-size: var(--grain-tile) var(--grain-tile);
+    opacity: var(--grain-opacity);
+    mix-blend-mode: overlay;
+  }
+
+  /* Opaque where the blur is unsupported; border, edge and grain stay. */
+  @supports not (backdrop-filter: blur(1px)) {
+    background-color: var(--surface-2);
+  }
+}

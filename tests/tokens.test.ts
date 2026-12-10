@@ -37,9 +37,16 @@ const themeInline = declarations(ruleBody("@theme inline reference"));
 const themeStatic = declarations(ruleBody("@theme"));
 
 describe("tokens.json → model", () => {
-  it("reads the Sarmad OS v2 file", () => {
+  it("reads the Sarmad OS v3 file", () => {
     expect(model.name).toBe("Sarmad OS");
-    expect(model.version).toBe(2);
+    expect(model.version).toBe(3);
+  });
+
+  it("carries what v3 added: the cube's stone, the carve, the seam mark and the boot duration", () => {
+    const names = new Set(model.sections.flatMap((s) => s.tokens.map((t) => t.name)));
+    for (const name of ["cube-stone", "cube-seam", "carve-groove", "carve-edge-hi", "carve-edge-sh", "mark-path", "mark-stroke", "mark-apex-s", "mark-apex-m", "mark-min", "duration-boot"]) {
+      expect(names.has(name), name).toBe(true);
+    }
   });
 
   it("covers every token entry in the source file", () => {
@@ -110,7 +117,7 @@ describe("tokens.css", () => {
   it("writes references as var() so they follow the active theme", () => {
     expect(dark.get("--focus")).toBe("var(--accent-text)");
     expect(light.get("--focus")).toBe("var(--accent-text)");
-    expect(dark.get("--cube-orange")).toBe("var(--accent)");
+    expect(dark.get("--field-live")).toBe("var(--accent-text)");
   });
 
   it("sets color-scheme per theme", () => {
@@ -132,7 +139,7 @@ describe("tokens.css", () => {
     expect(styles.map((s) => s.name)).toEqual([
       "hero", "title-1", "title-2", "title-3",
       "body-lg", "body", "small", "taskbar",
-      "mark", "label", "code",
+      "label", "code",
     ]);
     for (const style of styles) {
       for (const [variable, value] of typeStyleVariables(style)) {
@@ -140,8 +147,10 @@ describe("tokens.css", () => {
       }
     }
     expect(constants.get("--text-hero")).toBe("72px");
-    expect(constants.get("--text-hero--font-weight")).toBe("300");
-    expect(constants.get("--text-hero--letter-spacing")).toBe("-0.02em");
+    expect(constants.get("--text-hero--font-weight")).toBe("400");
+    // Marcellus is never tracked tighter than it is drawn: the display roles carry no letter-spacing.
+    expect(constants.has("--text-hero--letter-spacing")).toBe(false);
+    expect(constants.get("--text-taskbar--letter-spacing")).toBe("0.01em");
     expect(constants.get("--text-body--line-height")).toBe("24px");
   });
 });
@@ -161,7 +170,7 @@ describe("tokens.css → Tailwind theme", () => {
   });
 
   it("points the font utilities at the next/font variables with the system's fallbacks", () => {
-    expect(themeInline.get("--font-display")).toBe("var(--font-display), system-ui, sans-serif");
+    expect(themeInline.get("--font-display")).toBe('var(--font-display), Georgia, "Times New Roman", serif');
     expect(themeInline.get("--font-text")).toBe("var(--font-text), system-ui, sans-serif");
     expect(themeInline.get("--font-mono")).toBe('var(--font-mono), ui-monospace, "SF Mono", Menlo, monospace');
   });
@@ -190,7 +199,7 @@ describe("tokens.css → Tailwind theme", () => {
     expect(themeInline.get("--text-title-1")).toBe("var(--text-title-1)");
     expect(themeInline.get("--text-title-1--line-height")).toBe("var(--text-title-1--line-height)");
     expect(themeInline.get("--text-title-1--font-weight")).toBe("var(--text-title-1--font-weight)");
-    expect(themeInline.get("--text-title-1--letter-spacing")).toBe("var(--text-title-1--letter-spacing)");
+    expect(themeInline.get("--text-label--letter-spacing")).toBe("var(--text-label--letter-spacing)");
     expect(themeInline.has("--text-body--letter-spacing")).toBe(false);
   });
 
@@ -198,10 +207,41 @@ describe("tokens.css → Tailwind theme", () => {
     expect(themeStatic.get("--spacing")).toBe("4px");
   });
 
-  it("defines t-fast, t-base and t-slow from the duration tokens", () => {
-    for (const step of ["fast", "base", "slow"]) {
+  it("defines t-fast, t-base, t-slow and t-boot from the duration tokens", () => {
+    for (const step of ["fast", "base", "slow", "boot"]) {
       expect(css).toContain(`@utility t-${step} {\n  transition-duration: var(--duration-${step});\n}`);
     }
+  });
+});
+
+describe("tokens.css → what the tokens imply", () => {
+  it("builds the grain once: one SVG turbulence tile as a data URI, from the material tokens", () => {
+    const grain = constants.get("--grain") ?? "";
+    expect(grain.startsWith('url("data:image/svg+xml,')).toBe(true);
+    const svg = decodeURIComponent(grain.slice('url("data:image/svg+xml,'.length, -2));
+    expect(svg).toContain("width='256' height='256'");
+    expect(svg).toContain("type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'");
+    expect(svg).toContain("<feColorMatrix type='saturate' values='0'/>");
+    expect(grain.length).toBeLessThan(700);
+    expect(css.match(/data:image\/svg\+xml/g)).toHaveLength(1);
+  });
+
+  it("gives every type role one utility that sets its face, size, line height, weight and tracking", () => {
+    const hero = css.slice(css.indexOf("@utility type-hero {"), css.indexOf("}", css.indexOf("@utility type-hero {")));
+    expect(hero).toContain('font-family: var(--font-display), Georgia, "Times New Roman", serif;');
+    expect(hero).toContain("font-size: var(--text-hero);");
+    expect(hero).toContain("line-height: var(--text-hero--line-height);");
+    expect(hero).toContain("font-weight: var(--text-hero--font-weight);");
+    expect(hero).toContain("letter-spacing: 0;");
+    // One weight, no italic: the browser must never fake either.
+    expect(hero).toContain("font-synthesis: none;");
+
+    const label = css.slice(css.indexOf("@utility type-label {"), css.indexOf("}", css.indexOf("@utility type-label {")));
+    expect(label).toContain("font-family: var(--font-mono),");
+    expect(label).toContain("letter-spacing: var(--text-label--letter-spacing);");
+    expect(label).not.toContain("font-synthesis");
+
+    for (const style of model.typeGroups.flatMap((g) => g.styles)) expect(css, style.name).toContain(`@utility type-${style.name} {`);
   });
 });
 

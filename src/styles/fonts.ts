@@ -1,16 +1,16 @@
-import { Bricolage_Grotesque, Geist_Mono, Instrument_Sans } from "next/font/google";
+import { Geist_Mono, Instrument_Sans, Marcellus } from "next/font/google";
 
 /**
  * The three faces of the design system, self-hosted by next/font.
  * Each sets its CSS variable on <html>; tokens.css turns the variables into
- * the font-display, font-text and font-mono utilities.
+ * the font-* and type-* utilities.
  */
 
-/** Display: the hero name and titles. Optical size and width stay variable. */
-const display = Bricolage_Grotesque({
+/** Display: the hero name and titles. One weight, no italic; never synthesized. */
+const display = Marcellus({
+  weight: "400",
   subsets: ["latin"],
   display: "swap",
-  axes: ["opsz", "wdth"],
   variable: "--font-display",
 });
 
@@ -22,7 +22,7 @@ const text = Instrument_Sans({
   variable: "--font-text",
 });
 
-/** Mono: the mark, labels, dates, code. */
+/** Mono: labels, dates, code, the loader readout, the player time. */
 const mono = Geist_Mono({
   subsets: ["latin"],
   display: "swap",

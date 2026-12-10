@@ -5,16 +5,42 @@
  */
 @import "tailwindcss" source(none);
 @import "../styles/tokens.css";
+@import "../styles/frames.css";
+@import "../styles/material.css";
 @source "../**/*.{ts,tsx}";
 
 /*
- * Tokens, the Tailwind theme and the t-* utilities live in the generated
- * src/styles/tokens.css. This file holds only the base rules every page gets.
+ * Tokens, the Tailwind theme and the t-* and type-* utilities live in the
+ * generated src/styles/tokens.css; frames.css holds the 375 frame's values and
+ * material.css the stone and frost recipes. This file holds only the base
+ * rules every page gets.
  */
 @layer base {
   body {
     background-color: var(--ground);
     color: var(--ink);
+  }
+
+  /*
+   * The ground is stone too: the grain lies over its colour, fixed to the
+   * viewport, under the field's canvas and the page.
+   */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image: var(--grain);
+    background-size: var(--grain-tile) var(--grain-tile);
+    opacity: var(--grain-opacity);
+    mix-blend-mode: overlay;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
 
   /* Design system: 2px solid, 2px offset, on every surface. */

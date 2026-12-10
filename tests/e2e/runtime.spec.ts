@@ -103,7 +103,7 @@ test.describe("lab", () => {
   test("lists the four slots", async ({ page }) => {
     await page.goto("/lab");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lab");
-    await expect(page.getByRole("listitem").getByRole("link")).toHaveText(["Cube", "Field", "Lens", "Fold"]);
+    await expect(page.getByRole("listitem").getByRole("link")).toHaveText(["Cube", "Field", "Lens", "Fold", "Tokens"]);
   });
 
   // The cube slot holds the boot prototype; tests/e2e/lab-cube.spec.ts covers it.
@@ -123,10 +123,10 @@ test.describe("lab", () => {
   test("has a way back to the lab index and to the dev home", async ({ page }) => {
     await page.goto("/lab/fold");
     const crumbs = page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link");
-    await expect(crumbs).toHaveText(["Tokens", "Lab"]);
+    await expect(crumbs).toHaveText(["Home", "Lab"]);
     await crumbs.nth(1).click();
     await expect(page).toHaveURL(/\/lab$/);
-    await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Tokens" }).click();
+    await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Home" }).click();
     await expect(page).toHaveURL(/\/$/);
   });
 });

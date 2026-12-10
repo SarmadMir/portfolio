@@ -1,0 +1,15 @@
+/*
+ * The 375 frame. The system is drawn at two frames, 1440 and 375. Where it
+ * names a different value for the small one, the token variable is overridden
+ * here, so every utility that reads it follows. 768px is the line between the
+ * frames (the top bar becomes the bottom bar; Work stacks).
+ */
+@media (max-width: 767px) {
+  :root {
+    --text-hero: 52px; /* tokens.json, hero: "52px at 375 wide" */
+    --text-taskbar: 13px; /* tokens.json, taskbar: "13px at 375 wide" */
+    --text-title-1: 36px; /* PENDING TOKEN: section and window titles are drawn at 36px in the 375 mockups; the README says that size is not yet a token */
+    --lens-size: 36px; /* tokens.json, lens-size: "36px in the pill and on mobile" */
+    --frost-blur: 14px; /* tokens.json, frost-blur: "14px at 375 wide to stay inside the GPU budget" */
+  }
+}

@@ -14,9 +14,9 @@ describe("lab slots", () => {
     expect(LAB_SLOTS.map((slot) => slot.slug)).toEqual(["cube", "field", "lens", "fold"]);
   });
 
-  it("each have a route, and the lab has no other routes", () => {
+  it("each have a route; the lab's only other route is the token reference", () => {
     const routes = readdirSync(labDir).filter((entry) => statSync(resolve(labDir, entry)).isDirectory());
-    expect(routes.sort()).toEqual(LAB_SLOTS.map((slot) => slot.slug).sort());
+    expect(routes.sort()).toEqual([...LAB_SLOTS.map((slot) => slot.slug), "tokens"].sort());
   });
 
   it.each(LAB_SLOTS)("$slug is a client component that renders its title", ({ slug, title }) => {

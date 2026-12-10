@@ -16,6 +16,14 @@ export default function LabIndex() {
             </Link>
           </li>
         ))}
+        <li>
+          <Link
+            href="/lab/tokens"
+            className="text-body-lg text-accent-text underline decoration-line-strong underline-offset-4 transition-colors hover:decoration-accent-text"
+          >
+            Tokens
+          </Link>
+        </li>
       </ul>
     </>
   );

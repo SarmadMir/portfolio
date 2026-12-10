@@ -1,0 +1,29 @@
+/*
+ * The shell's two fills that the mockups draw and the tokens do not yet name.
+ * Both are surface-2 made translucent (the light hero's note: the Home slot
+ * and the lens are surface-2, a step darker than the bar in light, a step
+ * lighter in dark), ringed in frost-edge.
+ */
+
+/* PENDING TOKENS: the lens's drop, as drawn. Same ink as shadow-pill's drop, at a smaller size. */
+:root,
+[data-theme="dark"] {
+  --lens-drop: 0 6px 16px -6px #000000a6;
+}
+[data-theme="light"] {
+  --lens-drop: 0 6px 16px -8px #1f1e1b33;
+}
+
+/* The Home slot: surface-2 at 72%, the same share as frost-tint. */
+@utility slot {
+  background-color: color-mix(in srgb, var(--surface-2) 72%, transparent);
+  box-shadow: inset 0 0 0 1px var(--frost-edge);
+}
+
+/* The lens: surface-2 at 80%, a 1px ring in frost-edge, a short drop. */
+@utility lens {
+  background-color: color-mix(in srgb, var(--surface-2) 80%, transparent);
+  box-shadow:
+    inset 0 0 0 1px var(--frost-edge),
+    var(--lens-drop);
+}

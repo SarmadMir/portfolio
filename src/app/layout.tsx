@@ -1,18 +1,10 @@
-import type { Metadata } from "next";
-import { site } from "@/config/site";
+import { siteMetadata } from "@/config/metadata";
 import { themeInitScript } from "@/lib/theme/theme";
 import { fontVariables } from "@/styles/fonts";
 import "./globals.css";
 import { Providers } from "./providers";
 
-export const metadata: Metadata = {
-  metadataBase: new URL(site.url),
-  title: {
-    default: site.name,
-    template: `%s · ${site.name}`,
-  },
-  description: site.description,
-};
+export const metadata = siteMetadata;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

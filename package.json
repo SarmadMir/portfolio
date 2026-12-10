@@ -16,7 +16,8 @@
     "tokens": "tsx scripts/tokens/build.ts",
     "qa:crawl": "tsx scripts/qa/crawl.ts",
     "e2e": "playwright test",
-    "qa:lighthouse": "npx --yes @lhci/cli@0.16.1 autorun"
+    "qa:lighthouse": "npx --yes @lhci/cli@0.16.1 autorun",
+    "brand": "tsx scripts/brand/render.ts"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",

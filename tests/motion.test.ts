@@ -57,4 +57,8 @@ describe("LENIS_OPTIONS", () => {
   it("leaves the frame loop to the GSAP ticker (one scroll runtime, one rAF)", () => {
     expect(LENIS_OPTIONS.autoRaf).toBe(false);
   });
+
+  it("carries in-page links, so the taskbar and the CTAs scroll through the same runtime", () => {
+    expect(LENIS_OPTIONS.anchors).toBe(true);
+  });
 });

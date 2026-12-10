@@ -9,6 +9,8 @@ export const LENIS_OPTIONS = {
   autoRaf: false,
   lerp: 0.11,
   smoothWheel: true,
+  // In-page links (the taskbar's items, the hero's CTAs) scroll through Lenis.
+  anchors: true,
 } satisfies LenisOptions;
 
 interface ScrollSource {

@@ -7,7 +7,11 @@
 @import "../styles/tokens.css";
 @import "../styles/frames.css";
 @import "../styles/material.css";
+@import "../styles/shell.css";
 @source "../**/*.{ts,tsx}";
+
+/* theme-light: styles for the limestone theme only (data-theme is on <html>, or on any element). */
+@custom-variant theme-light (&:where([data-theme="light"], [data-theme="light"] *));
 
 /*
  * Tokens, the Tailwind theme and the t-* and type-* utilities live in the

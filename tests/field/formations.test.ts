@@ -184,6 +184,13 @@ describe("parallax", () => {
     expect(far).toBeGreaterThan(near);
     expect(far).toBeLessThan(400);
   });
+
+  it("under reduced motion has no drift: every particle is carried with the page at the page's own rate", () => {
+    for (const depth of [0, 0.4, 1]) {
+      expect(screenY({ y: 400, depth, anchor: 1000 }, 1300, { motion: false })).toBe(100);
+      expect(screenY({ y: 400, depth, anchor: 1000 }, 1000, { motion: false })).toBe(400);
+    }
+  });
 });
 
 describe("seams", () => {

@@ -86,7 +86,7 @@ export interface HeroPass {
 }
 
 /** Far particles follow the scroll at this share of its rate; near ones at the full rate. */
-const FAR_RATE = 0.55;
+export const FAR_RATE = 0.55;
 
 /** GLSL's smoothstep: 0 at or below `low`, 1 at or above `high`, eased between. */
 const smoothstep = (low: number, high: number, value: number) => {
@@ -94,9 +94,13 @@ const smoothstep = (low: number, high: number, value: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** Where a particle is on screen, vertically, at a scroll position. The shader does the same sum. */
-export function screenY(particle: { y: number; depth: number; anchor: number }, scroll: number): number {
-  return particle.y + (particle.anchor - scroll) * (FAR_RATE + (1 - FAR_RATE) * particle.depth);
+/**
+ * Where a particle is on screen, vertically, at a scroll position. The shader does the same sum.
+ * Under reduced motion the field has no drift: every particle is carried at the page's own rate.
+ */
+export function screenY(particle: { y: number; depth: number; anchor: number }, scroll: number, { motion } = { motion: true }): number {
+  const rate = motion ? FAR_RATE + (1 - FAR_RATE) * particle.depth : 1;
+  return particle.y + (particle.anchor - scroll) * rate;
 }
 
 /**

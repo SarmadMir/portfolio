@@ -330,7 +330,7 @@ test.describe("leaving the hero and coming back", () => {
     }
   });
 
-  test("reduced motion: none of it; the field keeps to the page's own parallax, as at rest", async ({ browser }) => {
+  test("reduced motion: none of it; the band is carried up with the page", async ({ browser }) => {
     test.slow();
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "dark", reducedMotion: "reduce" });
     await pastBoot(context);
@@ -338,10 +338,60 @@ test.describe("leaving the hero and coming back", () => {
     const at = await heroExit(page);
     const rest = await at(0, PASS_1440);
     const later = await at(0.25, PASS_1440);
-    // Nothing parts: the band is carried up with the page, as it always was under reduced motion.
+    // Nothing parts: the band is carried up with the page, like the rest of the field under reduced motion.
     expect(later.in.lower).toBeGreaterThan(rest.in.lower * 1.5);
     const back = await at(0);
     expect(Math.abs(back.anywhere - rest.anywhere)).toBeLessThan(rest.anywhere * 0.05);
+    await context.close();
+  });
+
+  test("reduced motion: no drift; the field is carried with the page as if printed on it", async ({ browser }) => {
+    test.slow();
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "dark", reducedMotion: "reduce" });
+    await pastBoot(context);
+    const page = await context.newPage();
+    await heroExit(page);
+    const shift = 240;
+    const rest = (await page.screenshot()).toString("base64");
+    await scrollAndDraw(page, shift);
+    await page.waitForTimeout(400);
+    const moved = (await page.screenshot()).toString("base64");
+    // What is now at a row was `shift` rows lower at rest: with no parallax every particle moved exactly as far as the page.
+    const mismatch = await page.evaluate(
+      async ([a, b, dy]) => {
+        const read = async (png: string) => {
+          const bytes = Uint8Array.from(atob(png), (character) => character.charCodeAt(0));
+          const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+          const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d")!;
+          context.drawImage(bitmap, 0, 0);
+          return context.getImageData(0, 0, bitmap.width, bitmap.height);
+        };
+        const [before, after] = [await read(a), await read(b)];
+        const { width, height } = before;
+        // The ground is the commonest colour by far.
+        const tally = new Map<number, number>();
+        for (let i = 0; i < before.data.length; i += 4) {
+          const colour = (before.data[i] << 16) | (before.data[i + 1] << 8) | before.data[i + 2];
+          tally.set(colour, (tally.get(colour) ?? 0) + 1);
+        }
+        const common = [...tally].sort((p, q) => q[1] - p[1])[0][0];
+        const ground = [common >> 16, (common >> 8) & 255, common & 255];
+        const lit = (data: Uint8ClampedArray, i: number) => Math.abs(data[i] - ground[0]) + Math.abs(data[i + 1] - ground[1]) + Math.abs(data[i + 2] - ground[2]) >= 12;
+        let particles = 0;
+        let misplaced = 0;
+        for (let y = 0; y < height - dy; y += 1) {
+          for (let x = 0; x < width; x += 1) {
+            const [was, is] = [lit(before.data, ((y + dy) * width + x) * 4), lit(after.data, (y * width + x) * 4)];
+            if (was || is) particles += 1;
+            if (was !== is) misplaced += 1;
+          }
+        }
+        return { particles, share: misplaced / Math.max(1, particles) };
+      },
+      [rest, moved, shift] as const,
+    );
+    expect(mismatch.particles).toBeGreaterThan(400);
+    expect(mismatch.share).toBeLessThan(0.1);
     await context.close();
   });
 });

@@ -1,19 +1,20 @@
 import { ShaderMaterial, Vector2, Vector3, Vector4 } from "three";
 import type { StageColours } from "@/lib/stage/protocol";
 import type { HeroPass } from "./formations";
-import { DOLLY, GROUP, QUIET_EDGE, QUIET_LIMIT } from "./formations";
+import { DOLLY, FAR_RATE, GROUP, QUIET_EDGE, QUIET_LIMIT } from "./formations";
 
 /**
  * The field's one material. Particles are placed in CSS pixels by the vertex
  * shader (no camera): each sits on its mark when the page is at its anchor and
- * moves with the scroll at a rate set by its depth. Depth is also lightness:
+ * moves with the scroll at a rate set by its depth (under reduced motion, at
+ * the page's own rate: no drift). Depth is also lightness:
  * far particles are field-far, near ones field-near. Within 64px of the
  * pointer a particle turns field-live and leans towards it. Over a block of
  * reading text a particle is not drawn at all: it fades out as it comes up to
  * the block's edge and returns on the far side.
  * Leaving the hero is the exception: its particles are not carried by the
  * scroll but passed by a camera travelling forward through them (formations.ts,
- * dolly). Under reduced motion they keep the parallax like the rest.
+ * dolly). Under reduced motion they are carried with the page like the rest.
  * Colours are written as given (sRGB in, sRGB out), so they match the tokens exactly.
  */
 
@@ -48,8 +49,9 @@ void main() {
 	vFade = 1.0;
 	if ( abs( aGroup - ${GROUP.seam}.0 ) < 0.5 ) vFade = 1.0 - smoothstep( 0.25, 0.6, abs( aAnchor - uScroll ) / uViewport.y );
 
-	// Parallax: far particles follow the scroll at 0.55 of its rate, near ones at the full rate.
-	p.y += ( aAnchor - uScroll ) * mix( 0.55, 1.0, depth ) * ( 1.0 - passing );
+	// Parallax: far particles follow the scroll at ${FAR_RATE} of its rate, near ones at the full rate.
+	// Under reduced motion there is no drift: all of them go with the page.
+	p.y += ( aAnchor - uScroll ) * mix( 1.0, mix( ${float(FAR_RATE)}, 1.0, depth ), uMotion ) * ( 1.0 - passing );
 	// Work travels sideways. The lanes go with the windows, the nearest at the windows' own rate;
 	// the loose field drifts the same way far more slowly and wraps, so the whole space trucks.
 	if ( abs( aGroup - ${GROUP.lanes}.0 ) < 0.5 ) p.x -= uTravel * mix( 0.3, 1.0, depth );

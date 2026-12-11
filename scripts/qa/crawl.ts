@@ -16,7 +16,7 @@
  * warnings / uncaught exceptions, internal links (<a href> → status ≥ 400),
  * same-origin asset failures, horizontal overflow (scrollWidth > the intended
  * viewport, with the widest unclipped elements named), empty <title> / meta
- * description, missing og:image, more than one <canvas> (brief §9: one WebGL
+ * description, missing og:image, more than one WebGL <canvas> (brief §9: one WebGL
  * context per page).
  *
  * Severity: blocker = route status ≥ 400, console error / page error, failing
@@ -354,7 +354,15 @@ async function crawlRoute(ctx: BrowserContext, route: Route, vw: Viewport, links
         return `${el.tagName.toLowerCase()}${cls ? "." + cls : ""} (+${Math.round(r.right - vw)}px)`;
       });
     // Counted after the scroll pass, so viewport-gated scenes have had the chance to mount.
-    const canvases = document.querySelectorAll("canvas").length;
+    // WebGL canvases only: asking a canvas for "2d" returns null when it already holds a GL context.
+    // A 2D canvas (the basketball game draws on one) is not a WebGL context and is not counted.
+    const canvases = [...document.querySelectorAll("canvas")].filter((canvas) => {
+      try {
+        return canvas.getContext("2d") === null;
+      } catch {
+        return true;
+      }
+    }).length;
     window.scrollTo(0, 0);
     return { worst, worstY, culprits, canvases };
   }, vw);
@@ -375,7 +383,7 @@ async function crawlRoute(ctx: BrowserContext, route: Route, vw: Viewport, links
       route: route.path,
       viewport: vw,
       check: "webgl-contexts",
-      detail: `${overflow.canvases} <canvas> elements; the budget is one WebGL context per page`,
+      detail: `${overflow.canvases} WebGL <canvas> elements; the budget is one WebGL context per page`,
       severity: "blocker",
       hint: "src/lib/three/CanvasHost.tsx (scenes use useSharedCanvas + <View>)",
     });
@@ -490,7 +498,7 @@ function writeReport(opts: { routes: Route[]; linkCount: number; injected: strin
     "",
     "Excluded as expected off-Vercel: `/_vercel/*` script 404s (Analytics / Speed Insights).",
     "",
-    "Severity: **blocker** = route status ≥ 400, console error / uncaught exception, failing internal link or same-origin asset, horizontal overflow, empty title/description, more than one canvas. **polish** = console warning, missing og:image.",
+    "Severity: **blocker** = route status ≥ 400, console error / uncaught exception, failing internal link or same-origin asset, horizontal overflow, empty title/description, more than one WebGL canvas. **polish** = console warning, missing og:image.",
     "",
     `Routes: ${opts.routes.map((r) => `\`${r.path}\``).join(", ")}`,
     "",

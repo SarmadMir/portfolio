@@ -12,6 +12,7 @@ function Window({ work, index }: { work: WorkWindow; index: number }) {
     <article
       aria-labelledby={`${work.id}-title`}
       data-window={work.id}
+      data-reveal="open"
       className="stone flex shrink-0 flex-col overflow-hidden rounded-lg shadow-stone md:h-full md:w-[min(calc(var(--spacing)*260),calc(100vw-var(--spacing)*100))]"
     >
       <header className="stone flex h-8 shrink-0 items-center justify-between border-b border-line px-4 [--stone:var(--surface-2)]">
@@ -81,20 +82,25 @@ function Window({ work, index }: { work: WorkWindow; index: number }) {
 /**
  * Work: windows on a strip. Static state: the first window in view. Under
  * 768px the windows stack at full width. On the wide frame the strip is one
- * viewport tall with the windows side by side at space-8 gutters; until step 4
- * pins it and turns the page's scroll into its travel, the strip scrolls on
- * its own, so every window is reachable without script.
+ * viewport tall with the windows side by side at space-8 gutters. With motion
+ * the stage is pinned and the page's scroll is the strip's travel (see
+ * motion/work-travel.ts); without it the strip scrolls on its own, so every
+ * window is reachable without script.
  */
 export function Work() {
   return (
-    <Section id="work" title="Work" titleClassName="md:sr-only">
+    <Section id="work" title="Work" titleClassName="md:sr-only" scrollMargin="scroll-mt-14 md:scroll-mt-0">
       <div data-work-stage className="mt-6 md:mt-0 md:flex md:h-[calc(100dvh-var(--spacing)*16)] md:flex-col md:pt-8">
         <ul
           data-work-track
           className="flex flex-col gap-4 md:-mx-16 md:min-h-0 md:flex-1 md:flex-row md:gap-8 md:overflow-x-auto md:px-16"
         >
           {WORK.map((work, index) => (
-            <li key={work.id} className="md:h-full md:shrink-0">
+            // The scrim: while the strip travels, a window out of focus is dimmed by --dim of ground laid over it.
+            <li
+              key={work.id}
+              className="relative after:pointer-events-none after:absolute after:inset-0 after:rounded-lg after:bg-ground after:opacity-[var(--dim,0)] md:h-full md:shrink-0"
+            >
               <Window work={work} index={index} />
             </li>
           ))}

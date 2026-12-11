@@ -45,6 +45,8 @@ export function About() {
           role="img"
           aria-label="Placeholder for the 3D self-render"
           data-render
+          data-reveal="open"
+          data-parallax="-0.3"
           className="stone relative aspect-343/320 overflow-hidden rounded-lg shadow-stone md:aspect-18/19"
         >
           <svg aria-hidden viewBox="0 0 720 760" preserveAspectRatio="xMidYMid meet" className="absolute inset-0 size-full">
@@ -60,7 +62,7 @@ export function About() {
           </p>
         </div>
 
-        <div className="flex flex-col gap-8">
+        <div data-reveal-stagger className="flex flex-col gap-8">
           <p className="type-body-lg">
             <Pending>{ABOUT.facts}</Pending>
           </p>
@@ -98,7 +100,7 @@ export function About() {
       </div>
 
       <div className="mt-8 flex flex-col gap-8 md:mt-20 md:grid md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:items-start md:gap-20">
-        <figure className="flex flex-col gap-4">
+        <figure data-reveal className="flex flex-col gap-4">
           <div data-clip className="stone relative aspect-video overflow-hidden rounded-md [--stone:var(--surface-2)]">
             <p className="type-small absolute inset-x-4 top-0 bottom-14 flex items-center justify-center text-center">
               <Pending>{ABOUT.clip.media}</Pending>
@@ -113,7 +115,7 @@ export function About() {
           </figcaption>
         </figure>
 
-        <div className="flex flex-col gap-4">
+        <div data-reveal-stagger className="flex flex-col gap-4">
           <h3 className="eyebrow">Listening</h3>
           <div data-listening className="stone ring-line flex items-center gap-3 rounded-md p-3 md:gap-4">
             <div aria-hidden className="size-12 shrink-0 rounded-sm bg-surface-2" />

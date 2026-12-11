@@ -53,6 +53,8 @@ const eslintConfig = defineConfig([
   },
   // Override default ignores of eslint-config-next.
   globalIgnores([
+    // Agent worktrees are whole copies of the repo; each is linted from inside itself.
+    ".claude/**",
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",

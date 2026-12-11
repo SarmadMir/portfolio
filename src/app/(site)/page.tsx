@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Choreography } from "@/components/motion/Choreography";
 import { About } from "@/components/sections/About";
 import { Contact } from "@/components/sections/Contact";
 import { Hero } from "@/components/sections/Hero";
@@ -22,7 +23,7 @@ const person = {
 /**
  * The home: one arc in five sections (who he is and what runs now, what was
  * built, what else he makes, how to reach him), space-24 apart. Each section
- * is drawn here in its static state; motion is layered on in step 4.
+ * is drawn here in its static state; Choreography layers the motion over them.
  */
 export default function Home() {
   return (
@@ -32,6 +33,7 @@ export default function Home() {
       <Work />
       <Play />
       <Contact />
+      <Choreography />
       <script
         type="application/ld+json"
         // Static, build-time data from src/config/site.ts; no user input reaches this.

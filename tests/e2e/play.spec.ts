@@ -29,6 +29,16 @@ for (const [label, viewport] of [
         await expect(slot).toHaveAttribute("data-loaded", "false");
         reserved[game] = await slot.evaluate((el) => el.getBoundingClientRect().height);
       }
+      // Watch the slots' heights from now on: the frame must hold while a game's chunk is on its way.
+      await page.evaluate(() => {
+        const seen: Record<string, number[]> = {};
+        (window as unknown as { __heights: Record<string, number[]> }).__heights = seen;
+        for (const slot of document.querySelectorAll<HTMLElement>("[data-game]")) {
+          const name = slot.dataset.game!;
+          seen[name] = [];
+          new ResizeObserver(() => seen[name].push(slot.getBoundingClientRect().height)).observe(slot);
+        }
+      });
       for (const game of games) {
         const slot = page.locator(`[data-game="${game}"]`);
         await bring(page, game);
@@ -36,6 +46,10 @@ for (const [label, viewport] of [
         await expect(slot.getByRole("button", { name: "Play" })).toBeVisible();
         const taken = await slot.evaluate((el) => el.getBoundingClientRect().height);
         expect(Math.abs(taken - reserved[game]!)).toBeLessThanOrEqual(1);
+      }
+      const heights = await page.evaluate(() => (window as unknown as { __heights: Record<string, number[]> }).__heights);
+      for (const game of games) {
+        for (const height of heights[game]!) expect(Math.abs(height - reserved[game]!), `${game} was ${height}px tall at some point`).toBeLessThanOrEqual(1);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
     });

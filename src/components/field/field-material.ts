@@ -31,8 +31,10 @@ void main() {
 
 	// Parallax: far particles follow the scroll at 0.55 of its rate, near ones at the full rate.
 	p.y += ( aAnchor - uScroll ) * mix( 0.55, 1.0, depth );
-	// The Work lanes move sideways with the windows, near ones further.
-	if ( abs( aGroup - ${GROUP.lanes}.0 ) < 0.5 ) p.x -= uTravel * mix( 0.12, 0.42, depth );
+	// Work travels sideways. The lanes go with the windows, the nearest at the windows' own rate;
+	// the loose field drifts the same way far more slowly and wraps, so the whole space trucks.
+	if ( abs( aGroup - ${GROUP.lanes}.0 ) < 0.5 ) p.x -= uTravel * mix( 0.3, 1.0, depth );
+	if ( aGroup < 0.5 ) p.x = mod( p.x - uTravel * mix( 0.04, 0.3, depth ), uViewport.x );
 
 	// At rest the field breathes: a pixel or two, each particle on its own phase.
 	float phase = aSeed * 6.2832;

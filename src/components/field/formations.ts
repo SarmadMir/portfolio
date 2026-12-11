@@ -40,9 +40,18 @@ export interface FieldLayout {
   lattice?: Framed;
   /** Contact: the field at rest. */
   rest: { anchor: number };
+  /** Between sections: the scroll at which each gap is centred. The particles gather into the mark's seam there. */
+  seams?: { anchor: number }[];
+  /** The stretch of scroll during which the Work stage is pinned and the page does not move. */
+  pin?: Pin;
 }
 
-export const GROUP = { scatter: 0, hero: 1, orbit: 2, lanes: 3, arc: 4, lattice: 5, rest: 6 } as const;
+export interface Pin {
+  start: number;
+  length: number;
+}
+
+export const GROUP = { scatter: 0, hero: 1, orbit: 2, lanes: 3, arc: 4, lattice: 5, rest: 6, seam: 7 } as const;
 
 /** Design system: at most 12k points on the wide frame, 4k on the small one. */
 export const FIELD_BUDGET = { wide: 12_000, small: 4_000 } as const;
@@ -66,6 +75,27 @@ const FAR_RATE = 0.55;
 /** Where a particle is on screen, vertically, at a scroll position. The shader does the same sum. */
 export function screenY(particle: { y: number; depth: number; anchor: number }, scroll: number): number {
   return particle.y + (particle.anchor - scroll) * (FAR_RATE + (1 - FAR_RATE) * particle.depth);
+}
+
+/**
+ * Scroll with the pinned stretch taken out. While the Work stage is pinned the
+ * scroll goes on but the page stands still, so the field stands still too:
+ * particles are anchored, and moved, in this content space.
+ */
+export function contentScroll(scroll: number, pin: Pin | undefined): number {
+  if (!pin) return scroll;
+  return scroll - Math.min(pin.length, Math.max(0, scroll - pin.start));
+}
+
+/**
+ * The mark's seam, stretched across the viewport: level at mid-height, with the
+ * M's chevron dropping at the centre on the mark's own slope (33 across for 20 down).
+ */
+export function seamY(x: number, width: number, height: number): number {
+  const drop = Math.min(48, Math.max(22, width * 0.03));
+  const reach = (drop * 33) / 20;
+  const off = Math.abs(x - width / 2);
+  return height / 2 + (off >= reach ? 0 : drop * (1 - off / reach));
 }
 
 /** The mockups' generator (a Lehmer sequence), so the hero's field is the one that was drawn. */
@@ -228,6 +258,19 @@ export function buildField(layout: FieldLayout): FieldData {
     });
   }
 
+  // Between sections the field draws the mark's seam once across the page, then lets it go.
+  if (layout.seams) {
+    const line = sequence(47);
+    const perSeam = wide ? 220 : 90;
+    for (const seam of layout.seams) {
+      for (let i = 0; i < perSeam; i += 1) {
+        const x = line.next() * width;
+        const stray = Math.max(-2.5, Math.min(2.5, line.gauss()));
+        particles.push({ x, y: seamY(x, width, height) + stray, depth: Math.pow(line.next(), 0.7), anchor: seam.anchor, group: GROUP.seam });
+      }
+    }
+  }
+
   const count = Math.min(particles.length, wide ? FIELD_BUDGET.wide : FIELD_BUDGET.small);
   const data: FieldData = {
     count,
@@ -243,7 +286,7 @@ export function buildField(layout: FieldLayout): FieldData {
     data.view[i * 2] = particle.x;
     data.view[i * 2 + 1] = particle.y;
     data.depth[i] = Math.min(1, Math.max(0, particle.depth));
-    data.anchor[i] = Math.min(maxScroll, Math.max(0, particle.anchor));
+    data.anchor[i] = contentScroll(Math.min(maxScroll, Math.max(0, particle.anchor)), layout.pin);
     data.group[i] = particle.group;
     data.seed[i] = phase.next();
   }

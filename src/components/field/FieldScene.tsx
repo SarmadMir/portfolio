@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, type Ref } from "react";
 import { BufferAttribute, BufferGeometry } from "three";
 import { useSharedCanvas } from "@/lib/three/CanvasHost";
 import { createFieldMaterial, type FieldColours } from "./field-material";
-import type { FieldData } from "./formations";
+import { contentScroll, type FieldData } from "./formations";
 import { fieldSignals } from "./signals";
 
 interface FieldSceneProps {
@@ -56,6 +56,13 @@ function Points({ data, colours, still }: FieldSceneProps) {
   }, [data]);
 
   useEffect(() => () => geometry.dispose(), [geometry]);
+  // The buffers exist: the boot counts this as one of the things it waited for.
+  useEffect(() => {
+    fieldSignals.ready = true;
+    return () => {
+      fieldSignals.ready = false;
+    };
+  }, []);
   useEffect(() => () => field.dispose(), [field]);
   useEffect(() => {
     field.setColours(colours);
@@ -103,7 +110,7 @@ function Points({ data, colours, still }: FieldSceneProps) {
     field.update({
       width: state.size.width,
       height: state.size.height,
-      scroll: window.scrollY,
+      scroll: contentScroll(window.scrollY, fieldSignals.pin),
       travel: fieldSignals.travel,
       time: state.clock.elapsedTime,
       dpr: state.viewport.dpr,

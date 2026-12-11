@@ -42,6 +42,7 @@ export function Contact() {
             role="group"
             aria-label="Business card"
             data-card
+            data-reveal="open"
             className="stone flex aspect-7/4 w-full max-w-140 justify-between gap-4 overflow-hidden rounded-lg p-5 shadow-stone md:p-8"
           >
             <div className="flex min-w-0 flex-1 flex-col justify-between">
@@ -67,7 +68,7 @@ export function Contact() {
             </div>
           </div>
 
-          <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-4">
+          <div data-reveal className="flex flex-col gap-2 md:flex-row md:items-center md:gap-4">
             <div className="flex gap-3 md:gap-4">
               <a href={site.vcard} download className="btn btn-ghost max-md:h-12 max-md:flex-1">
                 Save contact
@@ -81,7 +82,7 @@ export function Contact() {
           </div>
         </div>
 
-        <div className="flex flex-col gap-4">
+        <div data-reveal className="flex flex-col gap-4">
           <ContactForm />
           <ul className="mt-2 flex flex-wrap gap-x-6 border-t border-line pt-4 md:mt-4 md:gap-x-8 md:pt-6">
             {LINKS.map((link) => (

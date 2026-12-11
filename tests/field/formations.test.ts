@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FIELD_BUDGET, GROUP, buildField, screenY, type FieldLayout } from "@/components/field/formations";
+import { FIELD_BUDGET, GROUP, buildField, contentScroll, screenY, seamY, type FieldLayout } from "@/components/field/formations";
 
 const wide: FieldLayout = {
   width: 1440,
@@ -169,5 +169,80 @@ describe("parallax", () => {
     expect(near).toBe(100);
     expect(far).toBeGreaterThan(near);
     expect(far).toBeLessThan(400);
+  });
+});
+
+describe("seams", () => {
+  const seamed: FieldLayout = { ...wide, seams: [{ anchor: 600 }, { anchor: 2400 }] };
+
+  it("seamY is the mark's seam stretched across the viewport: level, with one chevron at the centre", () => {
+    const y = (x: number) => seamY(x, 1440, 900);
+    expect(y(0)).toBe(450);
+    expect(y(1440)).toBe(450);
+    expect(y(400)).toBe(450);
+    // The chevron drops below the line, deepest at the centre, and is the mark's own slope (33 across for 20 down).
+    expect(y(720)).toBeGreaterThan(450 + 20);
+    expect(y(720) - 450).toBeLessThanOrEqual(64);
+    expect(y(700)).toBeLessThan(y(720));
+    expect(y(700)).toBeCloseTo(y(740), 6);
+    const drop = y(720) - 450;
+    const reach = (drop * 33) / 20;
+    expect(y(720 - reach - 1)).toBe(450);
+    expect(y(720 - reach / 2) - 450).toBeCloseTo(drop / 2, 4);
+  });
+
+  it("gathers a line of particles on every seam, each exactly on the line when its seam is centred", () => {
+    const all = particles(seamed).filter((p) => p.group === GROUP.seam);
+    for (const anchor of [600, 2400]) {
+      const line = all.filter((p) => p.anchor === anchor);
+      expect(line.length).toBeGreaterThanOrEqual(180);
+      for (const p of line) {
+        expect(p.x).toBeGreaterThanOrEqual(0);
+        expect(p.x).toBeLessThanOrEqual(1440);
+        expect(Math.abs(screenY(p, anchor) - seamY(p.x, 1440, 900))).toBeLessThanOrEqual(3);
+      }
+      // Spread across the whole width, not bunched.
+      const columns = new Set(line.map((p) => Math.floor(p.x / 144)));
+      expect(columns.size).toBe(10);
+    }
+  });
+
+  it("is lighter on the small frame and absent when the page reports no seams", () => {
+    const light = particles({ ...small, seams: [{ anchor: 600 }] }).filter((p) => p.group === GROUP.seam);
+    expect(light.length).toBeGreaterThanOrEqual(60);
+    expect(light.length).toBeLessThan(140);
+    expect(particles(wide).filter((p) => p.group === GROUP.seam)).toHaveLength(0);
+  });
+});
+
+describe("the Work pin", () => {
+  const pin = { start: 2800, length: 800 };
+
+  it("contentScroll takes the pinned stretch out of the scroll: the page is not moving there", () => {
+    expect(contentScroll(1000, undefined)).toBe(1000);
+    expect(contentScroll(1000, pin)).toBe(1000);
+    expect(contentScroll(2800, pin)).toBe(2800);
+    expect(contentScroll(3200, pin)).toBe(2800);
+    expect(contentScroll(3600, pin)).toBe(2800);
+    expect(contentScroll(4000, pin)).toBe(3200);
+  });
+
+  it("anchors every particle in content space, so nothing drifts while the stage is pinned", () => {
+    const pinned: FieldLayout = { ...wide, pin };
+    const lanes = particles(pinned).filter((p) => p.group === GROUP.lanes);
+    expect(lanes.length).toBeGreaterThan(0);
+    for (const p of lanes) {
+      const before = screenY(p, contentScroll(2800, pin));
+      const during = screenY(p, contentScroll(3300, pin));
+      expect(during).toBe(before);
+    }
+    // A formation below the pin is still on its mark when its section is aligned.
+    const arc = particles(pinned).filter((p) => p.group === GROUP.arc);
+    const plain = particles(wide).filter((p) => p.group === GROUP.arc);
+    expect(arc.length).toBe(plain.length);
+    arc.forEach((p, i) => expect(screenY(p, contentScroll(4000, pin))).toBeCloseTo(plain[i].y, 4));
+    // And the page's last alignment is the end of the content, not of the scroll.
+    const rest = particles(pinned).filter((p) => p.group === GROUP.rest);
+    expect(new Set(rest.map((p) => p.anchor))).toEqual(new Set([6000 - 800]));
   });
 });

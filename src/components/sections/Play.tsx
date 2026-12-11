@@ -10,7 +10,7 @@ type Game = keyof typeof PLAY;
 function GameWindow({ game, children }: { game: Game; children: ReactNode }) {
   const beat = PLAY[game];
   return (
-    <div data-window={game} className="stone overflow-hidden rounded-lg shadow-stone">
+    <div data-window={game} data-reveal="open" data-parallax="-0.2" className="stone overflow-hidden rounded-lg shadow-stone">
       <div className="stone flex h-8 items-center justify-between border-b border-line px-4 [--stone:var(--surface-2)]">
         <span className="type-taskbar">{beat.title}</span>
         <span className="type-label text-ink-2 uppercase">{beat.tag}</span>
@@ -23,7 +23,7 @@ function GameWindow({ game, children }: { game: Game; children: ReactNode }) {
 function Words({ game }: { game: Game }) {
   const beat = PLAY[game];
   return (
-    <div className="flex flex-col gap-4 md:gap-6">
+    <div data-reveal-stagger className="flex flex-col gap-4 md:gap-6">
       <h3 id={`${game}-title`} className="type-title-2">
         {beat.title}
       </h3>

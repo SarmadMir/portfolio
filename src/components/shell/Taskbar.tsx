@@ -455,7 +455,7 @@ export function Taskbar() {
             pendingFocus.current = event.detail === 0 ? "item" : null;
             setOpened(true);
           }}
-          className="flex size-6 items-center justify-center rounded-pill text-ink-2 transition-colors hover:text-ink"
+          className="-m-2.5 flex size-11 items-center justify-center rounded-pill text-ink-2 transition-colors hover:text-ink"
         >
           <Glyph name="chevron" className="block size-4" />
         </button>

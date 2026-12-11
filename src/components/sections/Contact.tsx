@@ -92,7 +92,7 @@ export function Contact() {
                   href={link.href}
                   target="_blank"
                   rel="noreferrer me"
-                  className="type-small inline-flex min-h-11 items-center text-accent-text transition-colors hover:text-ink md:min-h-0"
+                  className="type-small inline-flex min-h-12 items-center text-accent-text transition-colors hover:text-ink md:min-h-6"
                 >
                   {link.label} <span aria-hidden>&nbsp;↗</span>
                   <span className="sr-only">, opens in a new tab</span>

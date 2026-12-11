@@ -100,6 +100,10 @@ test.describe("1440, dark", () => {
     await expect(nav(page).locator("[data-dock-title]")).toHaveText("About");
     await expect(item(page, "About")).toBeHidden();
     await expect(nav(page).getByRole("button", { name: "Open navigation" })).toBeVisible();
+    // A finger needs 44px; the drawn chevron stays small.
+    const chevron = await box(nav(page).getByRole("button", { name: "Open navigation" }));
+    expect(chevron.w).toBeGreaterThanOrEqual(44);
+    expect(chevron.h).toBeGreaterThanOrEqual(44);
   });
 
   test("the pill opens back into the bar on hover, on focus and from its chevron", async ({ page }) => {

@@ -88,7 +88,7 @@ describe("POST /api/contact", () => {
   });
 
   it("refuses anything but JSON with 415", async () => {
-    for (const type of ["text/plain", "application/x-www-form-urlencoded", null]) {
+    for (const type of ["text/plain", "multipart/form-data; boundary=x", null]) {
       const response = await POST(post(good, { type, raw: JSON.stringify(good) }));
       expect(response.status, String(type)).toBe(415);
     }
@@ -181,5 +181,60 @@ describe("POST /api/contact", () => {
     const sent = JSON.parse(fetchMock.mock.calls[0][1].body);
     expect(sent.subject).not.toMatch(/[\r\n]/);
     expect(sent.subject).toBe("sarmadmir.dev · Ada Bcc: victim@example.com X: y");
+  });
+});
+
+describe("POST /api/contact, a form post (no script)", () => {
+  const form = (fields: Record<string, string>, init: { origin?: string | null; type?: string; ip?: string } = {}) => {
+    const headers = new Headers({ "content-type": init.type ?? "application/x-www-form-urlencoded", "x-forwarded-for": init.ip ?? nextIp() });
+    const origin = init.origin === undefined ? ORIGIN : init.origin;
+    if (origin !== null) headers.set("origin", origin);
+    return new Request(`${ORIGIN}/api/contact`, { method: "POST", headers, body: new URLSearchParams(fields).toString() });
+  };
+  const goes = (response: Response, location: string) => {
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe(location);
+  };
+
+  it("sends a valid message and redirects to /contact/sent", async () => {
+    goes(await POST(form({ ...good, company: "" })), "/contact/sent");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ reply_to: "ada@example.com", subject: "sarmadmir.dev · Ada Lovelace" });
+  });
+
+  it("accepts a charset on the content type", async () => {
+    goes(await POST(form(good, { type: "application/x-www-form-urlencoded; charset=UTF-8" })), "/contact/sent");
+  });
+
+  it("redirects invalid fields to /contact/not-sent without sending", async () => {
+    goes(await POST(form({ name: "", email: "nope", message: "" })), "/contact/not-sent");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("answers a honeypot hit as a success without sending", async () => {
+    goes(await POST(form({ ...good, company: "Acme" })), "/contact/sent");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("redirects to not-sent when the keys are not set, the address is limited or the provider fails", async () => {
+    vi.stubEnv("RESEND_API_KEY", "");
+    goes(await POST(form(good)), "/contact/not-sent");
+    vi.stubEnv("RESEND_API_KEY", "re_test_key");
+    const address = nextIp();
+    for (let i = 0; i < 5; i++) goes(await POST(form(good, { ip: address })), "/contact/sent");
+    goes(await POST(form(good, { ip: address })), "/contact/not-sent");
+    fetchMock.mockResolvedValueOnce(new Response("{}", { status: 500 }));
+    goes(await POST(form(good)), "/contact/not-sent");
+  });
+
+  it("still refuses a foreign or missing Origin with 403", async () => {
+    for (const origin of [null, "https://evil.example"]) expect((await POST(form(good, { origin }))).status, String(origin)).toBe(403);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("still refuses other content types with 415", async () => {
+    for (const type of ["text/plain", "multipart/form-data; boundary=x"]) {
+      expect((await POST(form(good, { type }))).status, type).toBe(415);
+    }
   });
 });

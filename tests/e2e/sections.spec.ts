@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "./fixtures";
+import { expect, pastBoot, test, type Locator, type Page } from "./fixtures";
 
 /**
  * The sections in their static states, against the M0 screens (page 05) and
@@ -550,4 +550,26 @@ test.describe("contact links: hit targets", () => {
       }
     });
   }
+});
+
+test.describe("contact form without script", () => {
+  test("Send posts to the endpoint: the fields never reach the URL and the visitor lands on a page", async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
+    await pastBoot(context);
+    const page = await context.newPage();
+    try {
+      await page.goto("/");
+      const contact = page.locator("#contact");
+      await contact.getByLabel("Name").fill("Ada Lovelace");
+      await contact.getByLabel("Email", { exact: true }).fill("ada@example.com");
+      await contact.getByLabel("Message").fill("A site for the engine, by June.");
+      await contact.getByRole("button", { name: "Send" }).click();
+      await page.waitForURL(/\/contact\/(sent|not-sent)$/);
+      expect(page.url()).not.toMatch(/Ada|ada%40|ada@|name=|email=|message=/);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(page.getByRole("link", { name: /back/i })).toHaveAttribute("href", "/#contact");
+    } finally {
+      await context.close();
+    }
+  });
 });

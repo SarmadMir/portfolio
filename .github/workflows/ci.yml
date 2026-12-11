@@ -33,6 +33,7 @@ jobs:
         run: npm run lint
 
       - name: Build
+        id: build
         run: npm run build
 
       # After the build: route types (LayoutProps) are generated into .next/types.
@@ -48,10 +49,13 @@ jobs:
       - name: Route crawl at 375 and 1440
         run: npm run qa:crawl -- --no-build --viewports 375,1440 --strict --out qa-report/crawl.md
 
+      # Each browser gate reports on its own: one failing does not hide the others' results.
       - name: Runtime specs (Playwright)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: npm run e2e
 
       - name: Lighthouse CI on / (brief §9 budgets)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: npm run qa:lighthouse
 
       - name: Upload QA reports

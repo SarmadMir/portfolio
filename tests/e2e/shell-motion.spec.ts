@@ -43,6 +43,7 @@ test.describe("1440, full motion", () => {
     await expect.poll(async () => (await box(lens(page))).x).toBe((await box(item(page, "About"))).x);
     const from = (await box(item(page, "About"))).x;
     const to = (await box(item(page, "Contact"))).x;
+    // Sampled every frame until it lands (not for a fixed time: the hover itself can take a while to arrive).
     const seen = page.evaluate(
       ([start, end]) =>
         new Promise<number[]>((resolve) => {
@@ -50,9 +51,9 @@ test.describe("1440, full motion", () => {
           const glass = document.querySelector("[data-lens]")!;
           const t0 = performance.now();
           const tick = () => {
-            const x = glass.getBoundingClientRect().x;
-            if (x > start + 4 && x < end - 4) xs.push(Math.round(x));
-            if (performance.now() - t0 < 500) requestAnimationFrame(tick);
+            const x = Math.round(glass.getBoundingClientRect().x);
+            if (x > start + 4 && x < end - 4) xs.push(x);
+            if (x < end && performance.now() - t0 < 10_000) requestAnimationFrame(tick);
             else resolve(xs);
           };
           tick();

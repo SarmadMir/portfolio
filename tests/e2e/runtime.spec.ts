@@ -173,6 +173,7 @@ test.describe("security headers", () => {
     expect(headers["x-frame-options"]).toBe("DENY");
     expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
     expect(headers["permissions-policy"]).toBe("camera=(), microphone=(), geolocation=()");
+    expect(headers["strict-transport-security"]).toBe("max-age=63072000; includeSubDomains; preload");
     expect(headers["x-powered-by"]).toBeUndefined();
   });
 });

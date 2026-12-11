@@ -261,10 +261,18 @@ test.describe("1440, dark", () => {
     await contact.getByLabel("Name", { exact: true }).fill("Ada Lovelace");
     await email.fill("ada@example.com");
     await contact.getByLabel("Message", { exact: true }).fill("A site for the engine, by June.");
+    // One live region is there from the start, empty, so the result is announced when it arrives.
+    const live = contact.getByRole("status");
+    await expect(live).toHaveCount(1);
+    await expect(live).toBeEmpty();
     await contact.getByRole("button", { name: "Send" }).click();
     await expect(contact.getByRole("button", { name: "Sending" })).toBeDisabled();
     const result = contact.locator("[data-contact-result]");
     await expect(result).toContainText("Sent");
+    // The form and its focused button are gone: focus moves to the result, which sits inside the same live region.
+    await expect(result).toBeFocused();
+    await expect(live).toHaveCount(1);
+    await expect(live.locator("[data-contact-result]")).toContainText("Sent");
     expect(await style(result.getByText("Sent"), "color")).toBe("rgb(143, 184, 166)");
     await expect(contact.getByLabel("Name", { exact: true })).toHaveCount(0);
   });
@@ -283,18 +291,48 @@ test.describe("1440, dark", () => {
     await expect(contact.getByLabel("Message", { exact: true })).toHaveValue("A site for the engine, by June.");
   });
 
+  test("the form: too many messages says so, keeps what was written and offers Send again", async ({ page }) => {
+    await page.route("**/api/contact", (route) =>
+      route.fulfill({ status: 429, headers: { "retry-after": "300" }, json: { ok: false, error: "rate-limited" } }),
+    );
+    await page.goto("/");
+    const contact = page.locator("#contact");
+    await contact.getByLabel("Name", { exact: true }).fill("Ada Lovelace");
+    await contact.getByLabel("Email", { exact: true }).fill("ada@example.com");
+    await contact.getByLabel("Message", { exact: true }).fill("A site for the engine, by June.");
+    await contact.getByRole("button", { name: "Send" }).click();
+    const result = contact.getByRole("alert");
+    await expect(result).toHaveText("Too many messages from here. Try again in a few minutes.");
+    expect(await style(result, "color")).toBe("rgb(212, 145, 127)");
+    await expect(contact.getByLabel("Message", { exact: true })).toHaveValue("A site for the engine, by June.");
+    await expect(contact.getByRole("button", { name: "Send" })).toBeEnabled();
+  });
+
   test("the endpoint refuses what the form would, and without its keys reports that it cannot send", async ({ request }) => {
-    const bad = await request.post("/api/contact", { data: { name: "", email: "nope", message: "" } });
+    const own = { Origin: new URL(test.info().project.use.baseURL!).origin };
+    const bad = await request.post("/api/contact", { headers: own, data: { name: "", email: "nope", message: "" } });
     expect(bad.status()).toBe(400);
     expect((await bad.json()).errors).toMatchObject({ email: "Enter a full address, like name@domain.com." });
 
-    const unset = await request.post("/api/contact", { data: { name: "Ada", email: "ada@example.com", message: "Hello." } });
+    const unset = await request.post("/api/contact", { headers: own, data: { name: "Ada", email: "ada@example.com", message: "Hello." } });
     expect(unset.status()).toBe(503);
     expect(await unset.json()).toEqual({ ok: false, error: "not-configured" });
 
     // The field no person sees: accepted and dropped.
-    const bot = await request.post("/api/contact", { data: { name: "x", email: "x@y.z", message: "x", company: "Acme" } });
+    const bot = await request.post("/api/contact", { headers: own, data: { name: "x", email: "x@y.z", message: "x", company: "Acme" } });
     expect(bot.status()).toBe(200);
+
+    // Not from this site, not JSON, not an object: refused whatever else is right.
+    const body = { name: "Ada", email: "ada@example.com", message: "Hello." };
+    const foreign = await request.post("/api/contact", { headers: { Origin: "https://evil.example" }, data: body });
+    expect(foreign.status()).toBe(403);
+    const plain = await request.post("/api/contact", {
+      headers: { ...own, "Content-Type": "text/plain" },
+      data: JSON.stringify(body),
+    });
+    expect(plain.status()).toBe(415);
+    const nothing = await request.post("/api/contact", { headers: { ...own, "Content-Type": "application/json" }, data: "null" });
+    expect(nothing.status()).toBe(400);
   });
 
   test("the page reads as one outline: one h1, the four sections, the windows", async ({ page }) => {

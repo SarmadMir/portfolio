@@ -64,6 +64,31 @@ function clientAddress(request: Request) {
   return forwarded || request.headers.get("x-real-ip")?.trim() || "unknown";
 }
 
+/** The body as text, or null (and the stream cancelled) as soon as it passes `limit` bytes. */
+async function readLimited(request: Request, limit: number): Promise<string | null> {
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > limit) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let at = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
 export async function POST(request: Request) {
   // A browser always sends Origin on a cross-site POST. Only this site's own pages may use the endpoint.
   if (!sameSite(request)) return fail(403, "forbidden");
@@ -73,11 +98,15 @@ export async function POST(request: Request) {
   if (!asForm && !type.startsWith("application/json")) return fail(415, "unsupported");
   const reply = asForm ? page : json;
 
-  // Size before anything is read: the declared length first, then the text itself (a missing or false
-  // content-length must not let a large body through). The text is measured in bytes, not characters.
-  if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) return fail(413, "too-large");
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).length > MAX_BODY_BYTES) return fail(413, "too-large");
+  // Size before anything is parsed: the declared length first, then the bytes as they arrive (a missing
+  // or false content-length must not let a large body through, and a chunked one is never buffered whole).
+  const declared = request.headers.get("content-length");
+  if (declared !== null) {
+    if (!/^\d+$/.test(declared)) return fail(400, "invalid");
+    if (Number(declared) > MAX_BODY_BYTES) return fail(413, "too-large");
+  }
+  const raw = await readLimited(request, MAX_BODY_BYTES);
+  if (raw === null) return fail(413, "too-large");
 
   let body: Record<string, unknown>;
   if (asForm) {

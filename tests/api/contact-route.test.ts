@@ -267,6 +267,35 @@ describe("POST /api/contact, body size", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("stops reading a streamed body over 16 KB that declares no length, and cancels the stream", async () => {
+    let cancelled = false;
+    let pulled = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1;
+        controller.enqueue(new TextEncoder().encode("a".repeat(4096)));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const headers = new Headers({ origin: ORIGIN, "content-type": "application/json", "x-forwarded-for": nextIp() });
+    const request = new Request(`${ORIGIN}/api/contact`, { method: "POST", headers, body: stream, duplex: "half" } as RequestInit);
+    expect((await POST(request)).status).toBe(413);
+    expect(cancelled).toBe(true);
+    expect(pulled).toBeLessThan(20);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("answers 400 to a content-length that is not a non-negative integer", async () => {
+    for (const value of ["abc", "-5", "1.5", "", "12abc", "1e3"]) {
+      const request = post(good);
+      request.headers.set("content-length", value);
+      expect((await POST(request)).status, value).toBe(400);
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("still takes a body just under the limit", async () => {
     const response = await POST(post({ ...good, padding: "y".repeat(8 * 1024) }));
     expect(response.status).toBe(200);

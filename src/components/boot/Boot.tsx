@@ -6,7 +6,7 @@ import { Mark } from "@/components/Mark";
 import { useReducedMotion } from "@/lib/motion/useReducedMotion";
 import { readMotionTokens } from "@/lib/motion/motion-tokens";
 import { stage as canvas } from "@/lib/stage/client";
-import { startDriver, type BootInfo, type Driver } from "./driver";
+import { startDriver, type BootInfo, type Driver, type OverlayElements } from "./driver";
 import { readPalette } from "./palette";
 import { createRun, newSeed } from "./run";
 import { BOOT_ATTRIBUTE } from "./session";
@@ -31,6 +31,12 @@ type Stage = "running" | "landing" | "done";
 const subscribeNone = () => () => {};
 const readMounted = () => true;
 const readNotMounted = () => false;
+
+/** The overlay's elements once every one of them is mounted, or null. */
+function present(elements: { [Name in keyof OverlayElements]: OverlayElements[Name] | null }): OverlayElements | null {
+  for (const element of Object.values(elements)) if (!element) return null;
+  return elements as OverlayElements;
+}
 
 /** The site boots on a first visit; the harness always does. */
 function readWanted(variant: "site" | "lab"): boolean {
@@ -102,7 +108,7 @@ export function Boot({ variant = "site", runId = 0, manual, onInfo, homeSelector
   const overlayUp = run !== null && stage !== "done";
   useEffect(() => {
     if (!run || !overlayUp) return;
-    const elements = {
+    const elements = present({
       root: root.current,
       loader: loader.current,
       track: track.current,
@@ -111,32 +117,29 @@ export function Boot({ variant = "site", runId = 0, manual, onInfo, homeSelector
       pct: pct.current,
       skip: skip.current,
       lift: lift.current,
-    };
-    if (!elements.root || !elements.loader || !elements.track || !elements.fill || !elements.state || !elements.pct || !elements.skip || !elements.lift) return;
-
-    const started = startDriver({
-      run,
-      tokens: run.rig.tokens,
-      reduced: run.motion === "reduced",
-      variant,
-      elements: {
-        root: elements.root,
-        loader: elements.loader,
-        track: elements.track,
-        fill: elements.fill,
-        state: elements.state,
-        pct: elements.pct,
-        skip: elements.skip,
-        lift: elements.lift,
-      },
-      manual: () => latest.current.manual?.current ?? null,
-      homeSelector: latest.current.homeSelector,
-      onStage: (next) => setReached({ key, stage: next }),
-      onInfo: (info) => latest.current.onInfo?.(info),
     });
-    driver.current = started;
+    if (!elements) return;
+
+    // In a task of its own, after hydration's: starting writes state on <html> and takes the page out of
+    // reach, which restyles the whole document, and that should not lengthen the task that hydrates it.
+    let started: Driver | null = null;
+    const timer = window.setTimeout(() => {
+      started = startDriver({
+        run,
+        tokens: run.rig.tokens,
+        reduced: run.motion === "reduced",
+        variant,
+        elements,
+        manual: () => latest.current.manual?.current ?? null,
+        homeSelector: latest.current.homeSelector,
+        onStage: (next) => setReached({ key, stage: next }),
+        onInfo: (info) => latest.current.onInfo?.(info),
+      });
+      driver.current = started;
+    }, 0);
     return () => {
-      started.dispose();
+      window.clearTimeout(timer);
+      started?.dispose();
       driver.current = null;
     };
     // overlayUp changes only when the run ends, which must not restart it.

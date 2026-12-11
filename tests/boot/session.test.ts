@@ -1,6 +1,6 @@
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
-import { BOOT_ATTRIBUTE, BOOT_STORAGE_KEY, bootInitScript, hasSeenBoot, markBootSeen } from "@/components/boot/session";
+import { BOOT_ATTRIBUTE, BOOT_STORAGE_KEY, bootInitScript, hasSeenBoot, markBootSeen, sessionStore } from "@/components/boot/session";
 
 function fakeStorage(initial: Record<string, string> = {}) {
   const data = { ...initial };
@@ -40,6 +40,27 @@ describe("once per session", () => {
     };
     expect(hasSeenBoot(blocked)).toBe(false);
     expect(() => markBootSeen(blocked)).not.toThrow();
+  });
+});
+
+describe("reaching the session's storage", () => {
+  it("is the window's sessionStorage where the browser allows it", () => {
+    const storage = fakeStorage();
+    expect(sessionStore({ sessionStorage: storage as unknown as Storage })).toBe(storage);
+  });
+
+  it("is null where reading the property itself throws (cookies blocked, a sandboxed frame)", () => {
+    const refused = {
+      get sessionStorage(): Storage {
+        throw new DOMException("Access is denied for this document.", "SecurityError");
+      },
+    };
+    expect(sessionStore(refused)).toBeNull();
+  });
+
+  it("with no storage at all, the boot has not been seen and marking it is a no-op", () => {
+    expect(hasSeenBoot(null)).toBe(false);
+    expect(() => markBootSeen(null)).not.toThrow();
   });
 });
 

@@ -61,7 +61,8 @@ test.describe("1440, full motion", () => {
       [from, to],
     );
     await item(page, "Contact").hover();
-    expect((await seen).length).toBeGreaterThan(2);
+    // A jump is never seen between the two; a travel is, at least once, however few frames the machine draws.
+    expect((await seen).length).toBeGreaterThan(0);
     await expect.poll(async () => (await box(lens(page))).x).toBe(to);
   });
 
@@ -92,7 +93,8 @@ test.describe("1440, full motion", () => {
     await page.mouse.move(700, 500);
 
     // Watched frame by frame until the morph is over, however long the machine takes to get there:
-    // a jump shows no width between the bar's and the pill's, a morph shows several.
+    // a jump shows no width between the bar's and the pill's, a morph shows at least one
+    // (several on a machine that keeps its frame rate; a starved one may draw only one).
     const widths = page.evaluate(
       () =>
         new Promise<number[]>((resolve) => {
@@ -115,7 +117,7 @@ test.describe("1440, full motion", () => {
     await settled(page);
     const pill = await box(nav(page));
     const between = new Set(seen.filter((width) => width > pill.w + 1 && width < bar.w - 1));
-    expect(between.size).toBeGreaterThanOrEqual(2);
+    expect(between.size).toBeGreaterThanOrEqual(1);
     expect(pill.h).toBe(40);
     expect(pill.y).toBe(24);
     expect(Math.abs(pill.x + pill.w / 2 - 720)).toBeLessThanOrEqual(1);

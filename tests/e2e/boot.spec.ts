@@ -103,6 +103,90 @@ test.describe("a first visit", () => {
   });
 });
 
+test.describe("while the boot runs", () => {
+  test("the page behind it cannot be reached: Skip is the only stop, and the page is given back on landing", async ({ page }) => {
+    await page.goto("/");
+    await expect(html(page)).toHaveAttribute("data-boot", "running");
+    const behind = () =>
+      page.evaluate(() => ["main", 'nav[aria-label="Primary"]'].map((selector) => document.querySelector(selector)?.closest("[inert]") !== null));
+    await expect.poll(behind).toEqual([true, true]);
+    await page.keyboard.press("Tab");
+    await expect(skipButton(page)).toBeFocused();
+    await page.keyboard.press("Tab");
+    // Nothing else takes focus: it is still on Skip, or has left the page for the browser's own controls.
+    expect(await page.evaluate(() => document.activeElement === document.body || document.activeElement?.closest("[data-boot-overlay]") !== null)).toBe(true);
+
+    await page.keyboard.press("Escape");
+    await expectLanded(page);
+    await expect(page.locator("[inert]")).toHaveCount(0);
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => document.activeElement?.closest('main, nav[aria-label="Primary"], a, button') !== null)).toBe(true);
+  });
+});
+
+test.describe("when something the boot needs is missing", () => {
+  test("session storage refused: the boot still lands, and the page works", async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, "sessionStorage", {
+        configurable: true,
+        get() {
+          throw new DOMException("Access is denied for this document.", "SecurityError");
+        },
+      });
+    });
+    const problems: string[] = [];
+    page.on("pageerror", (error) => problems.push(error.message));
+    await page.goto("/");
+    await expect(overlay(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expectLanded(page);
+    // The page is in use: the taskbar takes the visitor to a section.
+    await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Contact", exact: true }).click();
+    await expect(page.locator("#contact")).toBeInViewport();
+    expect(problems).toEqual([]);
+  });
+
+  test("a worker that holds a canvas but has no WebGL (Safari 16): the stage is drawn on the page instead", async ({ page }) => {
+    // Find the stage's worker script, then serve it with WebGL taken away inside the worker only.
+    await page.goto("/");
+    await expect.poll(() => page.workers().length).toBe(1);
+    // The worker's own URL carries its chunk list after a #; the request for its script does not.
+    const workerScript = page.workers()[0].url().split("#")[0];
+    let served = 0;
+    await page.route(workerScript, async (route) => {
+      served += 1;
+      const response = await route.fetch();
+      const stub =
+        "{const real=OffscreenCanvas.prototype.getContext;OffscreenCanvas.prototype.getContext=function(kind,...rest){return /webgl/.test(kind)?null:real.call(this,kind,...rest)}}\n";
+      await route.fulfill({ response, body: stub + (await response.text()) });
+    });
+    await page.reload();
+    await expect(html(page)).toHaveAttribute("data-boot", "running");
+    await expect.poll(() => served).toBe(1);
+    // The renderer started again on the page and drew: the load completes, which it cannot without the cube's frame.
+    await expect(page.locator("canvas")).toHaveAttribute("data-stage", "ready", { timeout: 15_000 });
+    await expect(page.locator("canvas")).toHaveCount(1);
+    await expect(page.getByRole("progressbar", { name: "Loading" })).toHaveAttribute("aria-valuenow", "100", { timeout: 15_000 });
+    await page.keyboard.press("Escape");
+    await expectLanded(page);
+  });
+
+  test("nothing can draw: the page does not wait behind the veil", async ({ page }) => {
+    await page.addInitScript(() => {
+      delete (HTMLCanvasElement.prototype as { transferControlToOffscreen?: unknown }).transferControlToOffscreen;
+      const real = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+        return /webgl/.test(kind) ? null : (real as (...args: unknown[]) => unknown).call(this, kind, ...rest);
+      } as typeof real;
+    });
+    await page.goto("/");
+    // Without a frame from the cube the load cannot finish, so only giving up lands this soon (the stall limit is 20 s).
+    await expect(html(page)).toHaveAttribute("data-boot", "done", { timeout: 8_000 });
+    await expect(page.locator("canvas")).toHaveAttribute("data-stage", "failed");
+    await expectLanded(page);
+  });
+});
+
 test.describe("later loads in the same session", () => {
   test("show no veil and no cube; the hero is simply there", async ({ page }) => {
     await page.goto("/");

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createRig } from "@/components/boot/rig";
-import { createInputs, RESTING_FRAME } from "@/lib/stage/inputs";
+import { createInputs, drawMode, RESTING_FRAME } from "@/lib/stage/inputs";
 import type { BootFrame } from "@/lib/stage/protocol";
 
 const tokens = { fastMs: 120, baseMs: 240, slowMs: 480, bootMs: 960, standard: (t: number) => t, spring: (t: number) => t };
@@ -67,5 +67,29 @@ describe("the stage's inputs (what the renderer reads, wherever it runs)", () =>
     expect(inputs.bootFrame()).toBe(bootFrame);
     inputs.patch({ boot: null });
     expect(inputs.bootFrame()).toBeNull();
+  });
+});
+
+describe("when the stage draws", () => {
+  const colours = { far: "#111111", near: "#222222", live: "#333333" };
+  const field = { count: 0, view: new Float32Array(0), depth: new Float32Array(0), anchor: new Float32Array(0), group: new Float32Array(0), seed: new Float32Array(0) };
+  const palette = { ground: "#111111", stone: "#222222", seam: "#333333", groove: "#444444", hi: "#555555", sh: "#666666" };
+  const empty = { still: false, colours: null, field: null, boot: null };
+
+  it("draws nothing while there is nothing on it", () => {
+    expect(drawMode(empty)).toBe("never");
+    expect(drawMode({ ...empty, still: true })).toBe("never");
+    // A field without its colours is not drawn yet either.
+    expect(drawMode({ ...empty, field })).toBe("never");
+  });
+
+  it("draws every frame while a field or a boot is on it", () => {
+    expect(drawMode({ ...empty, field, colours })).toBe("always");
+    expect(drawMode({ ...empty, boot: { palette } })).toBe("always");
+  });
+
+  it("with reduced motion, draws only when the page says something moved", () => {
+    expect(drawMode({ ...empty, still: true, field, colours })).toBe("demand");
+    expect(drawMode({ ...empty, still: true, boot: { palette } })).toBe("demand");
   });
 });

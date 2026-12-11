@@ -33,7 +33,7 @@ export interface StageState {
  */
 export type BootFrame = Pick<Rig, "cubies" | "turn" | "pose">;
 
-/** What the stage reports back while a boot runs: its chunk has loaded, the face is built, a frame is drawn. */
+/** What the stage reports back while a boot runs: its chunk has loaded and holds the cube's scene, the face is built, the cube's first frame is being drawn. */
 export type BootReport = Extract<Milestone, "chunk" | "texture" | "canvas">;
 
 /** What changes while the page moves. Read on each frame; never re-renders anything. */
@@ -63,4 +63,8 @@ export type ToStage =
   | { type: "frame"; frame: StageFrame }
   | { type: "boot"; frame: BootFrame };
 
-export type FromStage = { type: "ready" } | { type: "boot"; milestone: BootReport };
+/**
+ * ready: the first frame with the field in it is drawn. boot: a report while a
+ * boot runs. failed: the renderer could not start (no WebGL where it runs).
+ */
+export type FromStage = { type: "ready" } | { type: "boot"; milestone: BootReport } | { type: "failed" };

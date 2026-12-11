@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { contentScroll } from "@/components/field/formations";
 import { fieldSignals } from "@/components/field/signals";
 import { useReducedMotion } from "@/lib/motion/useReducedMotion";
 import { stage, type StageStatus } from "./client";
-import type { FromStage, StageSize, ToStage } from "./protocol";
+import type { FromStage, StageFrame, StageSize, ToStage } from "./protocol";
 
 /** The canvas is drawn at the device's pixel ratio, between 1 and 2. */
 const size = (): StageSize => ({
@@ -17,30 +17,58 @@ const size = (): StageSize => ({
 /** Canvases that already have a renderer: a canvas can be handed over only once. */
 const started = new WeakSet<HTMLCanvasElement>();
 
+/** The worker that holds the canvas, if one does. There is never more than one. */
+let worker: Worker | null = null;
+
 /**
  * Starts the renderer for a canvas. Where the browser can, the canvas is handed
  * to a worker and three never runs on the page's thread. Where it cannot, the
  * same renderer is loaded here instead.
+ *
+ * A worker can accept a canvas and still be unable to draw on it (Safari 16
+ * has OffscreenCanvas but no WebGL in workers), or its script can fail to
+ * load. The canvas is gone by then, so `refused` asks for a new one to start
+ * again on the page. If the page cannot draw either, the stage has failed.
  */
-function start(canvas: HTMLCanvasElement) {
+function start(canvas: HTMLCanvasElement, inWorker: boolean, refused: () => void) {
   const reply = (message: FromStage) => stage.hear(message);
+  worker?.terminate();
+  worker = null;
 
-  if (typeof Worker !== "undefined" && "transferControlToOffscreen" in canvas) {
-    const worker = new Worker(new URL("./stage.worker.ts", import.meta.url), { type: "module" });
-    worker.onmessage = (event: MessageEvent<FromStage>) => reply(event.data);
+  if (inWorker && typeof Worker !== "undefined" && "transferControlToOffscreen" in canvas) {
+    const made = new Worker(new URL("./stage.worker.ts", import.meta.url), { type: "module" });
+    worker = made;
+    let heard = false;
+    const refuse = () => {
+      if (worker !== made) return;
+      made.terminate();
+      worker = null;
+      refused();
+    };
+    made.onmessage = (event: MessageEvent<FromStage>) => {
+      if (event.data.type === "failed") return refuse();
+      heard = true;
+      reply(event.data);
+    };
+    // Its script did not load, or it threw before it could say anything. Once it has drawn, an error is its own to log.
+    made.onerror = () => {
+      if (!heard) refuse();
+    };
     const offscreen = canvas.transferControlToOffscreen();
-    worker.postMessage({ type: "init", canvas: offscreen, ...size() } satisfies ToStage, [offscreen]);
-    stage.connect((message) => worker.postMessage(message));
+    made.postMessage({ type: "init", canvas: offscreen, ...size() } satisfies ToStage, [offscreen]);
+    stage.connect((message) => made.postMessage(message));
     return;
   }
 
-  void import("./core").then(({ handle }) => {
-    handle({ type: "init", canvas, ...size() }, reply);
-    stage.connect((message) => handle(message, reply));
-  });
+  import("./core")
+    .then(({ handle }) => {
+      handle({ type: "init", canvas, ...size() }, reply);
+      stage.connect((message) => handle(message, reply));
+    })
+    .catch(() => reply({ type: "failed" }));
 }
 
-const serverStatus: StageStatus = { wanted: false, ready: false };
+const serverStatus: StageStatus = { wanted: false, ready: false, failed: false };
 const readServerStatus = () => serverStatus;
 
 /** The pointer as the stage wants it: a mouse is present while it moves over the page, a finger while it is down. */
@@ -57,6 +85,8 @@ export function Stage() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const status = useSyncExternalStore(stage.subscribe, stage.snapshot, readServerStatus);
   const still = useReducedMotion();
+  // Set once a worker has turned out not to be able to draw: the renderer runs on the page, on a new canvas.
+  const [onPage, setOnPage] = useState(false);
 
   useEffect(() => {
     stage.set({ still });
@@ -65,9 +95,13 @@ export function Stage() {
   useEffect(() => {
     const element = canvas.current;
     if (!status.wanted || !element || started.has(element)) return;
-    started.add(element);
-    start(element);
-  }, [status.wanted]);
+    // In a task of its own: making the worker and handing it the canvas should not lengthen the task that asked.
+    const timer = window.setTimeout(() => {
+      started.add(element);
+      start(element, !onPage, () => setOnPage(true));
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [status.wanted, onPage]);
 
   useEffect(() => {
     if (!status.wanted) return;
@@ -96,13 +130,15 @@ export function Stage() {
 
     // Once a frame, tell the stage where the page is, if it has moved.
     let handle = 0;
-    let last = "";
+    let last: StageFrame | null = null;
     const tell = () => {
       const scroll = contentScroll(window.scrollY, fieldSignals.pin);
-      const key = `${scroll}|${fieldSignals.travel}|${fieldSignals.reveal}|${pointer.x}|${pointer.y}|${pointer.on}`;
-      if (key !== last) {
-        last = key;
-        stage.frame({ scroll, travel: fieldSignals.travel, reveal: fieldSignals.reveal, pointerX: pointer.x, pointerY: pointer.y, pointerOn: pointer.on });
+      const { travel, reveal } = fieldSignals;
+      const moved =
+        !last || last.scroll !== scroll || last.travel !== travel || last.reveal !== reveal || last.pointerX !== pointer.x || last.pointerY !== pointer.y || last.pointerOn !== pointer.on;
+      if (moved) {
+        last = { scroll, travel, reveal, pointerX: pointer.x, pointerY: pointer.y, pointerOn: pointer.on };
+        stage.frame(last);
       }
       handle = requestAnimationFrame(tell);
     };
@@ -121,9 +157,11 @@ export function Stage() {
 
   return (
     <canvas
+      // A canvas that was handed to a worker cannot be taken back: starting again on the page needs a new one.
+      key={onPage ? "page" : "worker"}
       ref={canvas}
       aria-hidden
-      data-stage={status.ready ? "ready" : status.wanted ? "starting" : "idle"}
+      data-stage={status.failed ? "failed" : status.ready ? "ready" : status.wanted ? "starting" : "idle"}
       data-boot-canvas
       className="pointer-events-none fixed inset-0 size-full"
       style={{ zIndex: "var(--canvas-z, var(--z-field))" }}

@@ -116,6 +116,7 @@ export function Taskbar() {
   /** The bar as Flip last recorded it at rest: where a morph starts from. */
   const resting = useRef<BarSnapshot | null>(null);
   const morph = useRef<ReturnType<typeof gsap.timeline> | null>(null);
+  const firstRecord = useRef(0);
   const seen = useRef<{ collapsed: boolean; eyebrow: string | null; title: string } | null>(null);
   const lensSeen = useRef<{ target: NavId; collapsed: boolean } | null>(null);
   /** Where focus goes once the next render has made the place for it. */
@@ -142,7 +143,13 @@ export function Taskbar() {
     const titleChanged = before !== null && (before.title !== dockTitle || before.eyebrow !== dockEyebrow);
     const swapsTitle = titleChanged && collapsed && !collapsedChanged;
     if (!collapsedChanged && !swapsTitle) {
-      if (!morph.current) remember();
+      if (morph.current) return;
+      if (before !== null) remember();
+      // The first record waits for a task of its own: measuring the bar here would force layout in the middle of hydration.
+      else
+        firstRecord.current = window.setTimeout(() => {
+          if (!morph.current && !resting.current) remember();
+        }, 0);
       return;
     }
     if (!isWide() || reduced || prefersReducedMotion() || !resting.current) {
@@ -201,6 +208,7 @@ export function Taskbar() {
 
   useEffect(
     () => () => {
+      window.clearTimeout(firstRecord.current);
       morph.current?.kill();
       morph.current = null;
     },

@@ -11,6 +11,8 @@ export interface StageStatus {
   wanted: boolean;
   /** The renderer has drawn its first frame. */
   ready: boolean;
+  /** The renderer could not start, in a worker or on the page: nothing will be drawn. */
+  failed: boolean;
 }
 
 type Sink = (message: ToStage) => void;
@@ -30,7 +32,7 @@ export interface StageClient {
   connect(sink: Sink): void;
   /** For <Stage>: a renderer that has been connected, to send it something outside state and frame. */
   send(message: ToStage): void;
-  /** For <Stage>: something the renderer said (its first frame is drawn, or a report about the boot). */
+  /** For <Stage>: something the renderer said (its first frame is drawn, a report about the boot, or that it could not start). */
   hear(message: FromStage): void;
   snapshot(): StageStatus;
   subscribe(listener: () => void): () => void;
@@ -42,12 +44,12 @@ export function createStageClient(): StageClient {
   let lastFrame: StageFrame | null = null;
   let lastBoot: BootFrame | null = null;
   const bootListeners = new Set<(report: BootReport) => void>();
-  let status: StageStatus = { wanted: false, ready: false };
+  let status: StageStatus = { wanted: false, ready: false, failed: false };
   const listeners = new Set<() => void>();
 
   const change = (next: Partial<StageStatus>) => {
     const merged = { ...status, ...next };
-    if (merged.wanted === status.wanted && merged.ready === status.ready) return;
+    if (merged.wanted === status.wanted && merged.ready === status.ready && merged.failed === status.failed) return;
     status = merged;
     for (const listener of listeners) listener();
   };
@@ -85,6 +87,7 @@ export function createStageClient(): StageClient {
     },
     hear(message) {
       if (message.type === "ready") change({ ready: true });
+      else if (message.type === "failed") change({ failed: true });
       else for (const listener of bootListeners) listener(message.milestone);
     },
     snapshot: () => status,

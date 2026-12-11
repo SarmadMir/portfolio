@@ -18,7 +18,7 @@ const field = { count: 0, view: new Float32Array(0), depth: new Float32Array(0),
 describe("the stage's client (the page's side of the renderer)", () => {
   it("is not wanted until something asks to be drawn", () => {
     const client = createStageClient();
-    expect(client.snapshot()).toEqual({ wanted: false, ready: false });
+    expect(client.snapshot()).toEqual({ wanted: false, ready: false, failed: false });
     client.set({ still: true });
     expect(client.snapshot().wanted).toBe(false);
     client.set({ field, colours });
@@ -67,7 +67,7 @@ describe("the stage's client (the page's side of the renderer)", () => {
     client.hear({ type: "ready" });
     client.hear({ type: "ready" });
     expect(heard).toHaveBeenCalledTimes(2);
-    expect(client.snapshot()).toEqual({ wanted: true, ready: true });
+    expect(client.snapshot()).toEqual({ wanted: true, ready: true, failed: false });
   });
 
   it("is wanted as soon as a boot is to be drawn, before there is a field", () => {
@@ -112,5 +112,17 @@ describe("the stage's client (the page's side of the renderer)", () => {
     stop();
     client.hear({ type: "boot", milestone: "canvas" });
     expect(heard).toHaveBeenCalledTimes(1);
+  });
+
+  it("tells React when the renderer could not start, once, so nothing waits for a frame that will not come", () => {
+    const client = createStageClient();
+    const heard = vi.fn();
+    client.subscribe(heard);
+    expect(client.snapshot().failed).toBe(false);
+    client.set({ boot: { palette } });
+    client.hear({ type: "failed" });
+    client.hear({ type: "failed" });
+    expect(heard).toHaveBeenCalledTimes(2);
+    expect(client.snapshot()).toEqual({ wanted: true, ready: false, failed: true });
   });
 });

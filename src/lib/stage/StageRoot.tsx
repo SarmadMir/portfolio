@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "r
 import BootScene from "@/components/boot/BootScene";
 import { FieldLayer } from "@/components/field/FieldLayer";
 import { createFrameDriver, type RenderMode } from "@/lib/three/frame-driver";
-import { inputs } from "./inputs";
+import { drawMode, inputs } from "./inputs";
 import type { BootReport, FromStage } from "./protocol";
 
 const now = () => performance.now();
@@ -11,9 +11,8 @@ const setTimer = (run: () => void, delay: number) => setTimeout(run, delay);
 const clearTimer = (timer: ReturnType<typeof setTimeout>) => clearTimeout(timer);
 
 /**
- * Decides when the stage draws (see frame-driver.ts for why R3F's own
- * frameloop stays on "demand"). With motion it draws every frame; without, it
- * draws when the page tells it something moved.
+ * Asks for the stage's frames in the mode drawMode gives (see frame-driver.ts
+ * for why R3F's own frameloop stays on "demand").
  */
 function Frames({ mode }: { mode: RenderMode }) {
   const invalidate = useThree((state) => state.invalidate);
@@ -62,7 +61,7 @@ export function StageRoot({ reply }: { reply: (message: FromStage) => void }) {
 
   return (
     <>
-      <Frames mode={state.still ? "demand" : "always"} />
+      <Frames mode={drawMode(state)} />
       {state.field && state.colours ? <FieldLayer data={state.field} colours={state.colours} still={state.still} /> : null}
       {state.boot ? <BootScene palette={state.boot.palette} read={inputs.bootFrame} report={report} /> : null}
       {drawing ? <FirstFrame onDrawn={ready} /> : null}

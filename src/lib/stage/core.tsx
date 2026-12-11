@@ -26,12 +26,19 @@ export function handle(message: ToStage, reply: (message: FromStage) => void): v
   switch (message.type) {
     case "init": {
       if (root) return;
-      const created = createRoot<Surface>(message.canvas);
-      root = created;
-      // frameloop stays "demand": <Frames> in StageRoot decides when frames are drawn.
-      void created.configure({ ...fit(message), gl: GL, frameloop: "demand" }).then(() => {
-        created.render(<StageRoot reply={reply} />);
-      });
+      // No WebGL here (three throws as the renderer is made): say so, so nothing waits for a frame.
+      const failed = () => reply({ type: "failed" });
+      try {
+        const created = createRoot<Surface>(message.canvas);
+        root = created;
+        // frameloop stays "demand": <Frames> in StageRoot decides when frames are drawn.
+        created
+          .configure({ ...fit(message), gl: GL, frameloop: "demand" })
+          .then(() => created.render(<StageRoot reply={reply} />))
+          .catch(failed);
+      } catch {
+        failed();
+      }
       return;
     }
     case "resize":

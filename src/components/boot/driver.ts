@@ -8,7 +8,7 @@ import { stalled } from "./loading";
 import type { Phase } from "./timeline";
 import { advanceRig, skipRig } from "./rig";
 import type { BootRun } from "./run";
-import { BOOT_ATTRIBUTE, markBootSeen } from "./session";
+import { BOOT_ATTRIBUTE, markBootSeen, sessionStore } from "./session";
 
 /** The skip button appears this long after the boot starts. */
 const SKIP_AFTER_MS = 800;
@@ -57,6 +57,24 @@ export interface Driver {
 }
 
 const html = () => document.documentElement;
+
+/** Children of <body> that hold nothing a visitor could reach. */
+const NOT_CONTENT = new Set(["SCRIPT", "STYLE", "LINK", "TEMPLATE"]);
+
+/**
+ * Takes the page behind the boot out of reach: it is covered, so nothing on it
+ * should take focus or be read out. Skip is then the only stop. Returns what
+ * gives the page back.
+ */
+function holdPage(overlay: HTMLElement): () => void {
+  const held = [...document.body.children].filter(
+    (element): element is HTMLElement => element instanceof HTMLElement && element !== overlay && !element.inert && !NOT_CONTENT.has(element.tagName),
+  );
+  for (const element of held) element.inert = true;
+  return () => {
+    for (const element of held) element.inert = false;
+  };
+}
 const aspectOf = () => {
   const { clientWidth, clientHeight } = html();
   return clientHeight > 0 ? clientWidth / clientHeight : 1;
@@ -65,8 +83,8 @@ const aspectOf = () => {
 /**
  * Runs one boot: advances the rig on the GSAP ticker, sends the stage the cube
  * for each frame, writes the overlay's DOM, flies the mark, and lands. It is the
- * only thing that owns time. Every skip, the stall limit and the sequence's own
- * end go through land().
+ * only thing that owns time. Every skip, the stall limit, a renderer that could
+ * not start and the sequence's own end go through land().
  */
 export function startDriver(options: DriverOptions): Driver {
   const { run, tokens, reduced, variant, elements, manual, homeSelector, onStage, onInfo } = options;
@@ -85,6 +103,8 @@ export function startDriver(options: DriverOptions): Driver {
 
   root.setAttribute(BOOT_ATTRIBUTE, "running");
   if (variant === "site") fieldSignals.reveal = 0;
+  // The harness keeps its panel in reach; the site has nothing to reach until it lands.
+  const releasePage = variant === "site" ? holdPage(elements.root) : () => {};
 
   // Real loading. The stage reports its own (chunk, texture, canvas: Boot.tsx passes them to run.mark); the rest is observed here.
   void document.fonts.ready.then(() => run.mark("fonts"));
@@ -155,7 +175,8 @@ export function startDriver(options: DriverOptions): Driver {
     if (landing || disposed) return;
     if (fieldSignals.ready) run.mark("field");
     const manualProgress = manual();
-    if (manualProgress === null && stalled(performance.now() - startedAt)) {
+    // The renderer could not start (no WebGL): there is no cube to wait for. Or the load has taken too long.
+    if (stage.snapshot().failed || (manualProgress === null && stalled(performance.now() - startedAt))) {
       skip();
       return;
     }
@@ -183,11 +204,12 @@ export function startDriver(options: DriverOptions): Driver {
   function finish(): void {
     if (disposed || finished) return;
     finished = true;
+    releasePage();
     const items = arrivalItems();
     if (!reduced) holdItems(items);
     if (variant === "site") {
       root.setAttribute(BOOT_ATTRIBUTE, "done");
-      markBootSeen(window.sessionStorage);
+      markBootSeen(sessionStore());
     } else {
       root.removeAttribute(BOOT_ATTRIBUTE);
     }
@@ -231,11 +253,12 @@ export function startDriver(options: DriverOptions): Driver {
       elements.root.removeEventListener("touchmove", hold);
       if (!finished) {
         // Cut short (the route was hidden or left): leave the page as it would be landed.
+        releasePage();
         if (variant === "site") {
           fieldSignals.reveal = 1;
           if (landing) {
             root.setAttribute(BOOT_ATTRIBUTE, "done");
-            markBootSeen(window.sessionStorage);
+            markBootSeen(sessionStore());
           } else {
             root.removeAttribute(BOOT_ATTRIBUTE);
           }

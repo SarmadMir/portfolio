@@ -1,3 +1,4 @@
+import type { RenderMode } from "@/lib/three/frame-driver";
 import type { BootFrame, StageFrame, StageState } from "./protocol";
 
 /**
@@ -9,6 +10,17 @@ import type { BootFrame, StageFrame, StageState } from "./protocol";
  */
 
 export const RESTING_FRAME: StageFrame = { scroll: 0, travel: 0, reveal: 1, pointerX: -9999, pointerY: -9999, pointerOn: 0 };
+
+/**
+ * When the stage draws: not at all while there is nothing on it, every frame
+ * while there is, and with reduced motion only when the page says something
+ * moved.
+ */
+export function drawMode(state: StageState): RenderMode {
+  const something = (state.field !== null && state.colours !== null) || state.boot !== null;
+  if (!something) return "never";
+  return state.still ? "demand" : "always";
+}
 
 export interface StageInputs {
   state(): StageState;

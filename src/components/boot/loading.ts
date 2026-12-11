@@ -9,9 +9,9 @@ export interface Milestones {
   fonts: boolean;
   /** The stage's renderer (three and R3F, in its worker) has loaded and has the cube's scene. */
   chunk: boolean;
-  /** The stage has drawn the cube. */
+  /** The stage is drawing the cube: reported as its first frame begins. */
   canvas: boolean;
-  /** The cube's face texture is built. */
+  /** The cube's face texture is built (it is uploaded with the first frame). */
   texture: boolean;
   /** The field's buffers exist (fieldSignals.ready). */
   field: boolean;

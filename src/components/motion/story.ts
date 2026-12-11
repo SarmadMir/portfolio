@@ -4,8 +4,8 @@ import { ScrollTrigger } from "@/lib/motion/gsap";
 /**
  * Play's beats, told by the scroll. For each beat (`[data-beat]`) the progress
  * runs from the moment its game's floor comes into view (70% of the way down
- * the game) to its top at 12% of the viewport, where the whole game is still in
- * view: the setup is seen, not played below the fold.
+ * the game) to the game standing in the middle of the screen: the setup is
+ * seen, not played below the fold, and the visitor's turn begins where the eye is.
  * It is set on the beat (a custom property, so a game that mounts mid-story
  * can read it, and an event, so a mounted one hears it), the hairline beside
  * the words fills with it, and `data-step` says which of the three steps is
@@ -44,7 +44,7 @@ export function story(): () => void {
     const trigger = ScrollTrigger.create({
       trigger: game,
       start: () => `top+=${Math.round(game.offsetHeight * 0.7)} bottom`,
-      end: "top 12%",
+      end: "center center",
       invalidateOnRefresh: true,
       onUpdate: (self) => tell(self.progress),
       onRefresh: (self) => {

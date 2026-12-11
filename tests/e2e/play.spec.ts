@@ -284,6 +284,19 @@ for (const [label, viewport] of [
       expect(await square(page, "wp-e2")).toBe("e2");
     });
 
+    test("each story ends with its game in the middle of the screen, where the visitor's turn begins", async ({ page }) => {
+      await page.goto("/");
+      for (const game of ["basketball", "chess"]) {
+        await expect(page.locator(`[data-beat="${game}"]`)).toHaveAttribute("data-story", "on", { timeout: 15_000 });
+        await toStory(page, game, 1);
+        const centre = await page.locator(`[data-game="${game}"]`).evaluate((element) => {
+          const rect = element.getBoundingClientRect();
+          return rect.top + rect.height / 2 - window.innerHeight / 2;
+        });
+        expect(Math.abs(centre), `${game}: the game's centre is ${Math.round(centre)}px from the screen's`).toBeLessThanOrEqual(2);
+      }
+    });
+
     test("the start control is reachable mid-story: it shows when focused", async ({ page }) => {
       await page.goto("/");
       await expect(page.locator('[data-beat="basketball"]')).toHaveAttribute("data-story", "on", { timeout: 15_000 });
@@ -309,6 +322,31 @@ test.describe("1440, motion on: the story's playhead", () => {
     expect(await rail.evaluate((el) => getComputedStyle(el.parentElement!).display)).not.toBe("none");
   });
 });
+
+/** How light a colour is, 0 to 1 (relative luminance of an rgb() string). */
+const luminance = (colour: string) => {
+  const [r, g, b] = (colour.match(/[\d.]+/g) ?? []).slice(0, 3).map((n) => Number(n) / 255);
+  const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+};
+
+for (const colorScheme of ["dark", "light"] as const) {
+  test.describe(`chess, ${colorScheme}: the pieces`, () => {
+    test.use({ viewport: { width: 1440, height: 900 }, colorScheme, reducedMotion: "reduce" });
+
+    test("White's pieces are the light ones and Black's the dark ones, as the board says who is who", async ({ page }) => {
+      await page.goto("/");
+      await page.locator('[data-game="chess"]').scrollIntoViewIfNeeded();
+      await expect(page.locator('[data-game="chess"]')).toHaveAttribute("data-loaded", "true");
+      const fill = (id: string) => page.locator(`[data-piece="${id}"] path`).evaluate((path) => getComputedStyle(path).fill);
+      await expect.poll(() => fill("wk-e1"), { timeout: 10_000 }).toMatch(/^rgb/);
+      for (const type of ["k", "q", "p"]) {
+        const [white, black] = [await fill(type === "p" ? "wp-e2" : `w${type}-${type === "k" ? "e1" : "d1"}`), await fill(type === "p" ? "bp-e7" : `b${type}-${type === "k" ? "e8" : "d8"}`)];
+        expect(luminance(white), `${type}: white ${white} against black ${black}`).toBeGreaterThan(luminance(black));
+      }
+    });
+  });
+}
 
 test.describe("375, reduced motion: no story", () => {
   test.use({ viewport: { width: 375, height: 812 }, colorScheme: "dark", reducedMotion: "reduce" });

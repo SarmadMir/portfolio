@@ -1,9 +1,12 @@
 import type { Color, PieceSymbol } from "chess.js";
 
 /*
- * Six silhouettes, each one closed polygon in a 0 0 100 100 box so the black
- * outline has no inner seams. White is solid ink; black is the same shape as
- * an outline filled with the surface, so it reads in both themes.
+ * Six silhouettes, each one closed polygon in a 0 0 100 100 box so an outline
+ * has no inner seams. White is always the light side and Black the dark one,
+ * as the board's "You are White" promises: one side is solid, the other the
+ * same shape as an outline filled with the surface. On basalt ink is the light
+ * colour, so White is solid ink; on limestone ink is the dark one, so there
+ * Black is solid and White the outline.
  */
 const SHAPES: Record<PieceSymbol, string> = {
   p: "M50 18 L61 26 L61 38 L55 46 L66 74 L74 78 V86 H26 V78 L34 74 L45 46 L39 38 V26 Z",
@@ -28,17 +31,17 @@ export function pieceName(type: PieceSymbol, color: Color): string {
 }
 
 /** Decoration: the square's button carries the name. */
+const SOLID = "fill-ink stroke-none";
+const OUTLINE = "fill-surface stroke-ink";
+const LOOK: Record<Color, string> = {
+  w: `${SOLID} theme-light:fill-surface theme-light:stroke-ink`,
+  b: `${OUTLINE} theme-light:fill-ink theme-light:stroke-none`,
+};
+
 export function Piece({ type, color, className }: { type: PieceSymbol; color: Color; className?: string }) {
-  const white = color === "w";
   return (
-    <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false" className={`text-ink ${className ?? ""}`}>
-      <path
-        d={SHAPES[type]}
-        fill={white ? "currentColor" : "var(--surface)"}
-        stroke={white ? "none" : "currentColor"}
-        strokeWidth={white ? undefined : 6}
-        strokeLinejoin="round"
-      />
+    <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false" className={className}>
+      <path d={SHAPES[type]} className={LOOK[color]} strokeWidth={6} strokeLinejoin="round" />
     </svg>
   );
 }

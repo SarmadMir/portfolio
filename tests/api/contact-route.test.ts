@@ -1,0 +1,169 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { POST } from "@/app/api/contact/route";
+
+const ORIGIN = "https://sarmadmir.dev";
+const good = { name: "Ada Lovelace", email: "ada@example.com", message: "A site for the engine, by June." };
+
+let ip = 0;
+/** A fresh address per test: the limiter keeps its counts for the life of the module. */
+const nextIp = () => `203.0.113.${++ip}`;
+
+function post(body: unknown, init: { origin?: string | null; type?: string | null; ip?: string | null; raw?: string } = {}) {
+  const headers = new Headers();
+  const origin = init.origin === undefined ? ORIGIN : init.origin;
+  if (origin !== null) headers.set("origin", origin);
+  const type = init.type === undefined ? "application/json" : init.type;
+  if (type !== null) headers.set("content-type", type);
+  const address = init.ip === undefined ? nextIp() : init.ip;
+  if (address !== null) headers.set("x-forwarded-for", `${address}, 10.0.0.1`);
+  return new Request(`${ORIGIN}/api/contact`, { method: "POST", headers, body: init.raw ?? JSON.stringify(body) });
+}
+
+const fetchMock = vi.fn();
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
+  vi.stubGlobal("fetch", fetchMock);
+  vi.stubEnv("RESEND_API_KEY", "re_test_key");
+  vi.stubEnv("RESEND_FROM_EMAIL", "site@example.test");
+  vi.stubEnv("CONTACT_TO_EMAIL", "owner@example.test");
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+describe("POST /api/contact", () => {
+  it("sends a valid message through the provider and says so", async () => {
+    const response = await POST(post(good));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://api.resend.com/emails");
+    expect(init.headers.Authorization).toBe("Bearer re_test_key");
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+    expect(JSON.parse(init.body)).toEqual({
+      from: "site@example.test",
+      to: "owner@example.test",
+      reply_to: "ada@example.com",
+      subject: "sarmadmir.dev · Ada Lovelace",
+      text: "A site for the engine, by June.\n\nAda Lovelace <ada@example.com>",
+    });
+  });
+
+  it("refuses a request without an Origin header, or from another site, with 403", async () => {
+    for (const origin of [null, "https://evil.example", "https://sarmadmir.dev.evil.example", "null"]) {
+      const response = await POST(post(good, { origin }));
+      expect(response.status, String(origin)).toBe(403);
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("accepts the origin of whatever host serves it (previews, localhost)", async () => {
+    const request = new Request("http://localhost:3122/api/contact", {
+      method: "POST",
+      headers: { origin: "http://localhost:3122", "content-type": "application/json; charset=utf-8", "x-real-ip": nextIp() },
+      body: JSON.stringify(good),
+    });
+    expect((await POST(request)).status).toBe(200);
+  });
+
+  it("refuses anything but JSON with 415", async () => {
+    for (const type of ["text/plain", "application/x-www-form-urlencoded", null]) {
+      const response = await POST(post(good, { type, raw: JSON.stringify(good) }));
+      expect(response.status, String(type)).toBe(415);
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("answers 400 to a body that is not an object", async () => {
+    for (const raw of ["null", "[]", "[1,2]", '"text"', "42", "{not json"]) {
+      const response = await POST(post(null, { raw }));
+      expect(response.status, raw).toBe(400);
+      expect(await response.json()).toEqual({ ok: false, error: "invalid" });
+    }
+  });
+
+  it("names each field that is not valid", async () => {
+    const response = await POST(post({ name: "", email: "nope", message: "" }));
+    expect(response.status).toBe(400);
+    expect((await response.json()).errors).toMatchObject({ email: "Enter a full address, like name@domain.com." });
+  });
+
+  it("drops the honeypot's catch without sending", async () => {
+    const response = await POST(post({ ...good, company: "Acme" }));
+    expect(response.status).toBe(200);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("reports 503 when the keys are not set", async () => {
+    vi.stubEnv("RESEND_API_KEY", "");
+    const response = await POST(post(good));
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ ok: false, error: "not-configured" });
+  });
+
+  it("limits one address to five messages in ten minutes, then 429 with Retry-After", async () => {
+    const address = nextIp();
+    for (let i = 0; i < 5; i++) expect((await POST(post(good, { ip: address }))).status).toBe(200);
+    const sixth = await POST(post(good, { ip: address }));
+    expect(sixth.status).toBe(429);
+    expect(await sixth.json()).toEqual({ ok: false, error: "rate-limited" });
+    const wait = Number(sixth.headers.get("retry-after"));
+    expect(wait).toBeGreaterThan(0);
+    expect(wait).toBeLessThanOrEqual(600);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+    // Another address is not held back.
+    expect((await POST(post(good, { ip: nextIp() }))).status).toBe(200);
+  });
+
+  it("frees an address once the window has passed", async () => {
+    vi.useFakeTimers();
+    try {
+      const address = nextIp();
+      for (let i = 0; i < 5; i++) await POST(post(good, { ip: address }));
+      expect((await POST(post(good, { ip: address }))).status).toBe(429);
+      vi.advanceTimersByTime(10 * 60 * 1000 + 1000);
+      expect((await POST(post(good, { ip: address }))).status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("reads x-real-ip when there is no x-forwarded-for", async () => {
+    const address = nextIp();
+    const make = () =>
+      new Request(`${ORIGIN}/api/contact`, {
+        method: "POST",
+        headers: { origin: ORIGIN, "content-type": "application/json", "x-real-ip": address },
+        body: JSON.stringify(good),
+      });
+    for (let i = 0; i < 5; i++) await POST(make());
+    expect((await POST(make())).status).toBe(429);
+  });
+
+  it("does not count a message the form would have refused", async () => {
+    const address = nextIp();
+    for (let i = 0; i < 8; i++) await POST(post({ name: "", email: "", message: "" }, { ip: address }));
+    expect((await POST(post(good, { ip: address }))).status).toBe(200);
+  });
+
+  it("answers 502 when the provider fails, refuses or times out", async () => {
+    fetchMock.mockResolvedValueOnce(new Response("{}", { status: 500 }));
+    expect((await POST(post(good))).status).toBe(502);
+    fetchMock.mockRejectedValueOnce(new DOMException("The operation timed out.", "TimeoutError"));
+    const timedOut = await POST(post(good));
+    expect(timedOut.status).toBe(502);
+    expect(await timedOut.json()).toEqual({ ok: false, error: "send-failed" });
+  });
+
+  it("never lets a line break from the name into the subject", async () => {
+    await POST(post({ ...good, name: "Ada\r\nBcc: victim@example.com\nX: y" }));
+    const sent = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(sent.subject).not.toMatch(/[\r\n]/);
+    expect(sent.subject).toBe("sarmadmir.dev · Ada Bcc: victim@example.com X: y");
+  });
+});

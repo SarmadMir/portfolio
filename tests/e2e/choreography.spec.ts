@@ -276,6 +276,8 @@ test.describe("1440, motion on", () => {
     await expect(page.locator("[data-revealed]")).toHaveCount(0);
     await expect.poll(() => page.locator("[data-work-stage]").evaluate((el) => getComputedStyle(el).position)).toBe("static");
     await expect(page.locator("#work")).not.toHaveAttribute("data-current", /.*/);
+    // And the windows stack, as they do on a phone.
+    expect(await page.locator("[data-work-track]").evaluate((el) => getComputedStyle(el).flexDirection)).toBe("column");
   });
 
   test("a title's letters rise out of their masks, and then it is plain text again", async ({ page }) => {

@@ -103,7 +103,8 @@ export function Taskbar() {
 
   const collapsed = pastHero && !inside && focused === null && !opened;
   const target = lensTarget({ current: place, hovered, focused });
-  const dock = dockFor(place, (WORK.find((work) => work.id === workWindow) ?? WORK[0])?.title ?? null);
+  // Only the travelling strip has a window in focus. Stacked (a narrow frame, reduced motion) the pill names the section.
+  const dock = dockFor(place, WORK.find((work) => work.id === workWindow)?.title ?? null);
 
   const nav = useRef<HTMLElement>(null);
   const lens = useRef<HTMLSpanElement>(null);

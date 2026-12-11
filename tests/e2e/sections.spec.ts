@@ -143,43 +143,27 @@ test.describe("1440, dark", () => {
     await expect(transport).toContainText("00:00 / 00:00");
   });
 
-  test("work: the first window at 64, 96 (1040 by 744), the next one showing at the right edge", async ({ page }) => {
+  test("work, under reduced motion: the windows stack at the content's width, and nothing travels", async ({ page }) => {
     await page.goto("/");
-    await frame(page, "work", 0);
+    await frame(page, "work", 56);
     const work = page.locator("#work");
-    await expect(work.getByRole("heading", { level: 2, name: "Work" })).toBeAttached();
-    const first = work.locator('[data-window="input2pdf"]');
-    expect(await box(first)).toEqual({ x: 64, y: 96, w: 1040, h: 744 });
-    expect(await style(first, "border-top-left-radius")).toBe("20px");
-    expect(await style(first, "background-color")).toBe(SURFACE);
-
-    const bar = first.locator("header");
-    expect((await box(bar)).h).toBe(32);
-    expect(await style(bar, "background-color")).toBe(SURFACE_2);
-    await expect(bar).toContainText("01 / 02");
-
-    const title = first.getByRole("heading", { level: 3, name: "Input2PDF" });
-    expect(await box(title)).toMatchObject({ x: 64 + 24, y: 96 + 32 + 24 });
-    expect(await style(title, "font-size")).toBe("48px");
-    await expect(first.getByText("Problem", { exact: true })).toBeVisible();
-    await expect(first.getByText("What was built", { exact: true })).toBeVisible();
-    await expect(first.getByText("Next.js · TypeScript · Tailwind v4 · GSAP")).toBeVisible();
-
-    const live = first.getByRole("link", { name: /Open live site/ });
-    expect(await style(live, "background-color")).toBe(ACCENT);
-    await expect(live).toHaveAttribute("href", "https://input2pdfsolution.com");
-    await expect(live).toHaveAttribute("target", "_blank");
-    near((await box(live)).y + (await box(live)).h, 96 + 744 - 24);
-
-    const capture = first.locator("[data-capture]");
-    expect((await box(capture)).x).toBe(64 + 24 + 320 + 32);
-    expect((await box(capture)).x + (await box(capture)).w).toBe(64 + 1040 - 24);
-
-    expect((await box(work.locator('[data-window="tabdeep"]'))).x).toBe(64 + 1040 + 32);
-    const progress = work.locator("[data-work-progress]");
-    near((await box(progress)).y, 860);
-    await expect(progress).toContainText("01 / 02");
-    await expect(progress).toContainText("Scroll to travel");
+    await expect(work.getByRole("heading", { level: 2, name: "Work" })).toBeVisible();
+    const first = await box(work.locator('[data-window="input2pdf"]'));
+    const second = await box(work.locator('[data-window="tabdeep"]'));
+    expect(first).toMatchObject({ x: 64, w: 1312 });
+    expect(second).toMatchObject({ x: 64, w: 1312, y: first.y + first.h + 32 });
+    await expect(work.locator("[data-work-progress]")).toBeHidden();
+    expect(await style(work.locator("[data-work-stage]"), "position")).toBe("static");
+    expect(await work.locator("[data-work-track]").evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+    // Inside, the strip's composition stays: the facts in their column, the capture beside them at 16:9.
+    const capture = await box(work.locator('[data-window="input2pdf"] [data-capture]'));
+    expect(capture.x).toBe(64 + 24 + 320 + 32);
+    expect(Math.abs(capture.w / capture.h - 16 / 9)).toBeLessThan(0.02);
+    // Nothing is in focus on a stack, so the pill names the section, not a window.
+    await page.evaluate((y) => window.scrollTo(0, y), (await page.evaluate(() => window.scrollY)) + second.y - 200);
+    const pill = page.getByRole("navigation", { name: "Primary" });
+    await expect(pill).toContainText("Work");
+    await expect(pill).not.toContainText("Input2PDF");
   });
 
   test("contact: the 7:4 card with the QR on limestone, the two secondary actions, the form, the links", async ({ page }) => {
@@ -307,6 +291,51 @@ test.describe("1440, dark", () => {
     await expect(page.locator("#play")).toContainText("[placeholder");
     // Nothing is wider than the page.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1440);
+  });
+});
+
+test.describe("1440, dark, motion on: the strip as the mockup draws it, before it travels", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, colorScheme: "dark", reducedMotion: "no-preference" });
+
+  test("work: the first window at 64, 96 (1040 by 744), the next one showing at the right edge", async ({ page }) => {
+    await page.goto("/");
+    await frame(page, "work", 0);
+    const work = page.locator("#work");
+    await expect(work.getByRole("heading", { level: 2, name: "Work" })).toBeAttached();
+    await expect(work).toHaveAttribute("data-current", "input2pdf");
+    const first = work.locator('[data-window="input2pdf"]');
+    // Once it has arrived (it opens from 96%).
+    await expect.poll(() => box(first), { timeout: 10_000 }).toEqual({ x: 64, y: 96, w: 1040, h: 744 });
+    expect(await style(first, "border-top-left-radius")).toBe("20px");
+    expect(await style(first, "background-color")).toBe(SURFACE);
+
+    const bar = first.locator("header");
+    expect((await box(bar)).h).toBe(32);
+    expect(await style(bar, "background-color")).toBe(SURFACE_2);
+    await expect(bar).toContainText("01 / 02");
+
+    const title = first.getByRole("heading", { level: 3, name: "Input2PDF" });
+    expect(await box(title)).toMatchObject({ x: 64 + 24, y: 96 + 32 + 24 });
+    expect(await style(title, "font-size")).toBe("48px");
+    await expect(first.getByText("Problem", { exact: true })).toBeVisible();
+    await expect(first.getByText("What was built", { exact: true })).toBeVisible();
+    await expect(first.getByText("Next.js · TypeScript · Tailwind v4 · GSAP")).toBeVisible();
+
+    const live = first.getByRole("link", { name: /Open live site/ });
+    expect(await style(live, "background-color")).toBe(ACCENT);
+    await expect(live).toHaveAttribute("href", "https://input2pdfsolution.com");
+    await expect(live).toHaveAttribute("target", "_blank");
+    near((await box(live)).y + (await box(live)).h, 96 + 744 - 24);
+
+    const capture = first.locator("[data-capture]");
+    expect((await box(capture)).x).toBe(64 + 24 + 320 + 32);
+    expect((await box(capture)).x + (await box(capture)).w).toBe(64 + 1040 - 24);
+
+    expect((await box(work.locator('[data-window="tabdeep"]'))).x).toBe(64 + 1040 + 32);
+    const progress = work.locator("[data-work-progress]");
+    near((await box(progress)).y, 860);
+    await expect(progress).toContainText("01 / 02");
+    await expect(progress).toContainText("Scroll to travel");
   });
 });
 

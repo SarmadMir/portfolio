@@ -14,7 +14,7 @@ function Window({ work, index }: { work: WorkWindow; index: number }) {
       aria-labelledby={`${work.id}-title`}
       data-window={work.id}
       data-reveal="open"
-      className="stone flex shrink-0 flex-col overflow-hidden rounded-lg shadow-stone lg:h-full lg:w-(--work-window)"
+      className="stone flex shrink-0 flex-col overflow-hidden rounded-lg shadow-stone lg:motion-safe:h-full lg:motion-safe:w-(--work-window)"
     >
       <header className="stone flex h-8 shrink-0 items-center justify-between border-b border-line px-4 [--stone:var(--surface-2)]">
         <span className="type-taskbar">{work.title}</span>
@@ -28,7 +28,7 @@ function Window({ work, index }: { work: WorkWindow; index: number }) {
         </h3>
 
         <figure className="flex min-h-0 flex-col gap-3 md:gap-4 lg:col-start-2 lg:row-span-3 lg:row-start-1">
-          <div data-capture className="stone relative aspect-video overflow-hidden rounded-md [--stone:var(--surface-2)] lg:aspect-auto lg:min-h-0 lg:flex-1">
+          <div data-capture className="stone relative aspect-video overflow-hidden rounded-md [--stone:var(--surface-2)] lg:motion-safe:aspect-auto lg:motion-safe:min-h-0 lg:motion-safe:flex-1">
             <p className="type-small absolute inset-x-4 top-0 bottom-14 flex items-center justify-center text-center">
               <Pending>{work.capture}</Pending>
             </p>
@@ -82,39 +82,43 @@ function Window({ work, index }: { work: WorkWindow; index: number }) {
 
 /**
  * Work: windows on a strip. Static state: the first window in view. Under
- * 1024px the windows stack at full width. From there the strip is one viewport
- * tall with the windows side by side at space-8 gutters, each --work-window
- * wide (styles/work.css). With motion the stage holds still (sticky, its travel
- * reserved in the same file) and the page's scroll is the strip's travel
- * (motion/work-travel.ts); without it the strip scrolls on its own, so every
- * window is reachable without script.
+ * 1024px, and under reduced motion at any width, the windows stack at full
+ * width (README: "On mobile and under reduced motion Work stacks vertically").
+ * From 1024px with motion allowed the strip is one viewport tall with the
+ * windows side by side at space-8 gutters, each --work-window wide
+ * (styles/work.css). The stage holds still (sticky, its travel reserved in the
+ * same file) and the page's scroll is the strip's travel (motion/work-travel.ts);
+ * without script the strip scrolls on its own, so every window is reachable.
  */
 export function Work() {
   return (
     <Section
       id="work"
       title="Work"
-      titleClassName="lg:sr-only"
-      scrollMargin="scroll-mt-14 lg:scroll-mt-0"
+      titleClassName="lg:motion-safe:sr-only"
+      scrollMargin="scroll-mt-14 lg:motion-safe:scroll-mt-0"
       // styles/work.css reserves the strip's travel from the number of windows.
       style={{ "--work-windows": WORK.length } as CSSProperties}
     >
-      <div data-work-stage className="mt-6 md:mt-12 lg:mt-0 lg:flex lg:h-[calc(100dvh-var(--spacing)*16)] lg:flex-col lg:pt-8">
+      <div
+        data-work-stage
+        className="mt-6 md:mt-12 lg:motion-safe:mt-0 lg:motion-safe:flex lg:motion-safe:h-[calc(100dvh-var(--spacing)*16)] lg:motion-safe:flex-col lg:motion-safe:pt-8"
+      >
         <ul
           data-work-track
-          className="flex flex-col gap-4 md:gap-8 lg:-mx-16 lg:min-h-0 lg:flex-1 lg:flex-row lg:overflow-x-auto lg:px-16"
+          className="flex flex-col gap-4 md:gap-8 lg:motion-safe:-mx-16 lg:motion-safe:min-h-0 lg:motion-safe:flex-1 lg:motion-safe:flex-row lg:motion-safe:overflow-x-auto lg:motion-safe:px-16"
         >
           {WORK.map((work, index) => (
             // The scrim: while the strip travels, a window out of focus is dimmed by --dim of ground laid over it.
             <li
               key={work.id}
-              className="relative after:pointer-events-none after:absolute after:inset-0 after:rounded-lg after:bg-ground after:opacity-[var(--dim,0)] lg:h-full lg:shrink-0"
+              className="relative after:pointer-events-none after:absolute after:inset-0 after:rounded-lg after:bg-ground after:opacity-[var(--dim,0)] lg:motion-safe:h-full lg:motion-safe:shrink-0"
             >
               <Window work={work} index={index} />
             </li>
           ))}
         </ul>
-        <div data-work-progress aria-hidden className="mt-5 hidden items-center gap-4 pb-6 lg:flex">
+        <div data-work-progress aria-hidden className="mt-5 hidden items-center gap-4 pb-6 lg:motion-safe:flex">
           <span data-work-count className="type-label text-ink-2 tabular-nums">
             {counter(0)}
           </span>

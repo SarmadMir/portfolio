@@ -96,8 +96,8 @@ test.describe("1440, motion on", () => {
   test("the taskbar's Work link lands on the held stage, first window at 64, 96", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("navigation").getByRole("link", { name: "Work", exact: true }).click();
-    await expect.poll(async () => (await rect(page, '[data-window="input2pdf"]')).y, { timeout: 10_000 }).toBe(96);
-    expect((await rect(page, '[data-window="input2pdf"]')).x).toBe(64);
+    // A fast landing can beat the window's own opening (it scales open as it arrives): wait for both.
+    await expect.poll(async () => rect(page, '[data-window="input2pdf"]'), { timeout: 10_000 }).toMatchObject({ x: 64, y: 96 });
   });
 
   test("focus that lands in a window off to the side brings the strip to it", async ({ page }) => {

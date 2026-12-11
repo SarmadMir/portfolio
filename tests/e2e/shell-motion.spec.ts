@@ -28,13 +28,14 @@ test.describe("1440, full motion", () => {
   test("the lens ends on the hovered item, then on the section in view when the pointer leaves", async ({ page }) => {
     await page.goto("/");
     await item(page, "Contact").hover();
-    await expect.poll(async () => (await box(lens(page))).x).toBe((await box(item(page, "Contact"))).x);
-    expect((await box(lens(page))).w).toBe((await box(item(page, "Contact"))).w);
+    // The lens lands on a spring: its place and its width settle together, so wait for the whole box.
+    const target = await box(item(page, "Contact"));
+    await expect.poll(async () => box(lens(page))).toMatchObject({ x: target.x, w: target.w });
 
     // Leaving the bar sends it home again.
     await page.mouse.move(700, 500);
-    await expect.poll(async () => (await box(lens(page))).x).toBe((await box(item(page, "Home"))).x);
-    expect(await box(lens(page))).toEqual(await box(item(page, "Home")));
+    const home = await box(item(page, "Home"));
+    await expect.poll(async () => box(lens(page))).toEqual(home);
   });
 
   test("the lens travels: between two items it is seen part-way", async ({ page }) => {

@@ -86,7 +86,8 @@ test.describe("the field", () => {
     const height = await page.evaluate(() => document.documentElement.scrollHeight);
     for (let y = 0; y < height; y += 700) {
       await page.evaluate((top) => window.scrollTo(0, top), y);
-      await page.waitForTimeout(60);
+      // Scrolled for real (the last stop is clamped to the page's end) before the next jump.
+      await expect.poll(() => page.evaluate((top) => Math.abs(window.scrollY - Math.min(top, document.documentElement.scrollHeight - window.innerHeight)) < 2, y)).toBe(true);
     }
     await expect(page.locator(STAGE)).toHaveCount(1);
     expect(problems).toEqual([]);
@@ -170,8 +171,13 @@ for (const frame of [
       const seen = { anywhere: 0, overText: 0 };
       for (let y = 0; y <= end; y += 420) {
         await page.evaluate((top) => window.scrollTo(0, top), y);
-        await page.waitForTimeout(350);
-        const pixels = await fieldPixels(page);
+        // The worker draws a frame or two behind the page's scroll, so a frame taken at once can still show the
+        // last stop. Take frames until the field has caught up with this one; if it never does, this fails.
+        let pixels = { anywhere: 0, overText: 0 };
+        await expect(async () => {
+          pixels = await fieldPixels(page);
+          expect(pixels.overText).toBe(0);
+        }).toPass({ intervals: [50, 100, 250, 500], timeout: 5_000 });
         seen.anywhere += pixels.anywhere;
         seen.overText += pixels.overText;
       }

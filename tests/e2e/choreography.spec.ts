@@ -224,6 +224,11 @@ test.describe("1440, motion on", () => {
     const top = await sectionTop(page, "work");
     await scrollTo(page, top);
     await expect.poll(async () => (await rect(page, "[data-work-stage]")).y).toBe(64);
+    // Counting starts once the page has settled: the travel is set up, the field has read the
+    // layout and drawn, the fonts are in. A slow machine is still doing those when the stage first holds.
+    await expect(page.locator("#work")).toHaveAttribute("data-current", "input2pdf");
+    await expect(page.locator('canvas[data-stage="ready"]')).toHaveCount(1, { timeout: 15_000 });
+    await page.evaluate(() => document.fonts.ready.then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))));
     await page.evaluate(() => {
       const counts = { styles: 0 };
       (window as unknown as { __measured: typeof counts }).__measured = counts;

@@ -18,7 +18,7 @@ One page (`/`) in five sections: hero, About, Work, Play, Contact. Every section
 - `src/components/shell/`: `Taskbar.tsx` (pill at the top from 768px, bar at the bottom on phones; Flip morph to the docked title, the lens), `taskbar-state.ts`, `ThemeControl.tsx`.
 - `src/components/sections/`: the five sections, `Section.tsx`, `ContactForm.tsx` (posts to `src/app/api/contact/route.ts`; rules in `src/lib/contact.ts`).
 - `src/components/play/`: `GameSlot.tsx` loads each game's chunk when its beat is near. `basketball/` (physics, 2D canvas drawing), `chess/` (board on chess.js, `opponent.ts`).
-- `src/lib/motion/`: `gsap.ts` (gsap, ScrollTrigger, useGSAP), `flip.ts` / `draw-svg.ts` / `morph-svg.ts` (opt-in plugins), `SmoothScroll.tsx` (the one Lenis, `useLenis()`), `tokens.ts` (durations and eases read from CSS), `useReducedMotion.ts`.
+- `src/lib/motion/`: `gsap.ts` (gsap, ScrollTrigger, useGSAP), `flip.ts` (the opt-in Flip plugin), `SmoothScroll.tsx` (the one Lenis, `useLenis()`), `tokens.ts` (durations and eases read from CSS), `useReducedMotion.ts`.
 - `src/lib/theme/`: `ThemeProvider.tsx` (`useTheme()`), `theme.ts` (rules and the inline bootstrap).
 
 ## Rules

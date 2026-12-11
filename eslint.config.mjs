@@ -17,7 +17,7 @@ const gsapOwner = [
 const gsapOwnerPatterns = [
   {
     group: ["gsap/*"],
-    message: 'Import ScrollTrigger from "@/lib/motion/gsap" and effect plugins from "@/lib/motion/{flip,split-text,draw-svg,morph-svg}".',
+    message: 'Import ScrollTrigger from "@/lib/motion/gsap" and effect plugins from "@/lib/motion/flip".',
   },
 ];
 const lenisOwner = [{ name: "lenis", message: "One scroll runtime: use useLenis() from @/lib/motion/SmoothScroll." }];

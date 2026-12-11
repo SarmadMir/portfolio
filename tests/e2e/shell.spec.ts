@@ -257,6 +257,11 @@ const centre = async (locator: Locator) => {
   if (!rect) throw new Error("no box");
   return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, w: rect.width };
 };
+/** Where the dot's centre is, to the nearest pixel. */
+const at = async (locator: Locator) => {
+  const { x, y } = await centre(locator);
+  return [Math.round(x), Math.round(y)];
+};
 
 test.describe("the cursor's dot: 1440, a mouse", () => {
   test.use({ viewport: { width: 1440, height: 900 }, colorScheme: "dark" });
@@ -267,11 +272,11 @@ test.describe("the cursor's dot: 1440, a mouse", () => {
     expect(await style(dot(page), "opacity")).toBe("0");
     await mouseOnPage(page, 900, 500);
     await expect(dot(page)).toHaveAttribute("data-cursor", "rest");
-    await expect.poll(async () => (await centre(dot(page))).x).toBeCloseTo(900, 0);
-    expect((await centre(dot(page))).y).toBeCloseTo(500, 0);
+    // The dot eases after the pointer on both axes: wait for the whole point, not one axis of it.
+    await expect.poll(() => at(dot(page))).toEqual([900, 500]);
     expect((await centre(dot(page))).w).toBeCloseTo(8, 0);
     await page.mouse.move(300, 700, { steps: 4 });
-    await expect.poll(async () => (await centre(dot(page))).x).toBeCloseTo(300, 0);
+    await expect.poll(() => at(dot(page))).toEqual([300, 700]);
     expect(await style(dot(page), "pointer-events")).toBe("none");
     expect(await style(dot(page), "z-index")).toBe("60");
     await expect(dot(page)).toHaveAttribute("aria-hidden", "true");

@@ -54,6 +54,22 @@ describe("POST /api/contact", () => {
     });
   });
 
+  it("takes the site's own host from the Host header when a proxy hands the app an internal URL", async () => {
+    // Behind a proxy the URL the app sees can be http://localhost:3000; the Host header is the site's.
+    const headers = new Headers({ origin: ORIGIN, "content-type": "application/json", host: "sarmadmir.dev", "x-forwarded-for": nextIp() });
+    const request = new Request("http://localhost:3000/api/contact", { method: "POST", headers, body: JSON.stringify(good) });
+    expect((await POST(request)).status).toBe(200);
+    const forwarded = new Headers({ origin: ORIGIN, "content-type": "application/json", host: "internal:3000", "x-forwarded-host": "sarmadmir.dev", "x-forwarded-for": nextIp() });
+    const viaProxy = new Request("http://internal:3000/api/contact", { method: "POST", headers: forwarded, body: JSON.stringify(good) });
+    expect((await POST(viaProxy)).status).toBe(200);
+  });
+
+  it("refuses another site even when it names this one in a header it can set", async () => {
+    const headers = new Headers({ origin: "https://evil.example", "content-type": "application/json", host: "sarmadmir.dev", "x-forwarded-for": nextIp() });
+    const request = new Request(`${ORIGIN}/api/contact`, { method: "POST", headers, body: JSON.stringify(good) });
+    expect((await POST(request)).status).toBe(403);
+  });
+
   it("refuses a request without an Origin header, or from another site, with 403", async () => {
     for (const origin of [null, "https://evil.example", "https://sarmadmir.dev.evil.example", "null"]) {
       const response = await POST(post(good, { origin }));

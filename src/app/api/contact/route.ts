@@ -20,6 +20,24 @@ const PROVIDER_TIMEOUT_MS = 8000;
 const text = (value: unknown) => (typeof value === "string" ? value : "");
 const fail = (status: number, error: string, headers?: HeadersInit) => Response.json({ ok: false, error }, { status, headers });
 
+/**
+ * Whether the request comes from one of this site's own pages: the host in Origin is the host the
+ * request was sent to (x-forwarded-host behind a proxy, else Host, else the URL's). The scheme is
+ * not compared, because a proxy may hand the app an http URL for an https page.
+ */
+function sameSite(request: Request) {
+  const origin = request.headers.get("origin");
+  if (!origin || origin === "null") return false;
+  let host: string;
+  try {
+    host = new URL(origin).host;
+  } catch {
+    return false;
+  }
+  const served = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim() || request.headers.get("host") || new URL(request.url).host;
+  return host === served;
+}
+
 /** The first address of x-forwarded-for, else x-real-ip. */
 function clientAddress(request: Request) {
   const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
@@ -28,7 +46,7 @@ function clientAddress(request: Request) {
 
 export async function POST(request: Request) {
   // A browser always sends Origin on a cross-site POST. Only this site's own pages may use the endpoint.
-  if (request.headers.get("origin") !== new URL(request.url).origin) return fail(403, "forbidden");
+  if (!sameSite(request)) return fail(403, "forbidden");
   // Not JSON means not this site's form (a no-cors form post can only be text/plain, urlencoded or multipart).
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return fail(415, "unsupported");
 

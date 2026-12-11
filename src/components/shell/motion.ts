@@ -1,33 +1,11 @@
-import { cubicBezier, parseCubicBezier, parseDuration } from "@/app/lab/cube/motion-tokens";
 import { Flip } from "@/lib/motion/flip";
 import { gsap } from "@/lib/motion/gsap";
+import { motion, type Motion } from "@/lib/motion/tokens";
 import { MARK_APEX_M, markPath } from "@/lib/mark";
 
-/**
- * The shell's motion tokens as seconds and easing functions, read from the CSS
- * variables each time they are needed: nothing here repeats a token.
- * Call from effects and event handlers only (it reads the document).
- */
-export interface ShellMotion {
-  fast: number;
-  base: number;
-  slow: number;
-  standard: (t: number) => number;
-  spring: (t: number) => number;
-}
-
-export function shellMotion(): ShellMotion {
-  const style = getComputedStyle(document.documentElement);
-  const seconds = (name: string) => parseDuration(style.getPropertyValue(name)) / 1000;
-  const ease = (name: string) => cubicBezier(...parseCubicBezier(style.getPropertyValue(name)));
-  return {
-    fast: seconds("--duration-fast"),
-    base: seconds("--duration-base"),
-    slow: seconds("--duration-slow"),
-    standard: ease("--ease-standard"),
-    spring: ease("--ease-spring"),
-  };
-}
+/** The system's motion tokens as seconds and easing functions. Call from effects and event handlers only. */
+export type ShellMotion = Motion;
+export const shellMotion = motion;
 
 /** The lens's box inside the bar, in px. */
 export interface LensBox {

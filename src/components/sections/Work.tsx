@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { Glyph } from "@/components/Glyph";
 import { Pending } from "@/components/ui/Pending";
 import { Transport } from "@/components/ui/Transport";
@@ -83,13 +84,20 @@ function Window({ work, index }: { work: WorkWindow; index: number }) {
  * Work: windows on a strip. Static state: the first window in view. Under
  * 768px the windows stack at full width. On the wide frame the strip is one
  * viewport tall with the windows side by side at space-8 gutters. With motion
- * the stage is pinned and the page's scroll is the strip's travel (see
- * motion/work-travel.ts); without it the strip scrolls on its own, so every
- * window is reachable without script.
+ * the stage holds still (sticky, its travel reserved in styles/work.css) and
+ * the page's scroll is the strip's travel (motion/work-travel.ts); without it
+ * the strip scrolls on its own, so every window is reachable without script.
  */
 export function Work() {
   return (
-    <Section id="work" title="Work" titleClassName="md:sr-only" scrollMargin="scroll-mt-14 md:scroll-mt-0">
+    <Section
+      id="work"
+      title="Work"
+      titleClassName="md:sr-only"
+      scrollMargin="scroll-mt-14 md:scroll-mt-0"
+      // styles/work.css reserves the strip's travel from the number of windows.
+      style={{ "--work-windows": WORK.length } as CSSProperties}
+    >
       <div data-work-stage className="mt-6 md:mt-0 md:flex md:h-[calc(100dvh-var(--spacing)*16)] md:flex-col md:pt-8">
         <ul
           data-work-track

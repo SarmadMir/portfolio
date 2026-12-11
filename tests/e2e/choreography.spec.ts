@@ -23,7 +23,39 @@ const sectionTop = (page: Page, id: string) =>
 test.describe("1440, motion on", () => {
   test.use({ viewport: { width: 1440, height: 900 }, colorScheme: "dark" });
 
-  test("Work pins at 64px and the page's scroll becomes the strip's travel", async ({ page }) => {
+  test("the travel is part of the page from the first HTML: nothing below Work moves when the script starts", async ({ browser }) => {
+    // Without scripts the reservation is off and the strip scrolls on its own.
+    const plain = await browser.newContext({ viewport: { width: 1440, height: 900 }, javaScriptEnabled: false });
+    const still = await plain.newPage();
+    await still.goto("/");
+    expect(await still.locator("#work > div").evaluate((el) => getComputedStyle(el, "::after").content)).toBe("none");
+    expect(await still.locator("[data-work-track]").evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    await plain.close();
+
+    // With scripts, the reserved stretch is exactly the strip's travel, and Play is where it will stay.
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+      const tops: number[] = [];
+      (window as unknown as { __playTops: number[] }).__playTops = tops;
+      const read = () => {
+        const play = document.getElementById("play");
+        if (play) tops.push(Math.round(play.getBoundingClientRect().top + window.scrollY));
+        requestAnimationFrame(read);
+      };
+      requestAnimationFrame(read);
+    });
+    await page.goto("/");
+    await expect(page.locator("#work")).toHaveAttribute("data-current", "input2pdf");
+    expect(await page.locator("#work > div").evaluate((el) => getComputedStyle(el, "::after").height)).toBe("800px");
+    expect(await page.locator("[data-work-stage]").evaluate((el) => getComputedStyle(el).position)).toBe("sticky");
+    await expect(page.locator(".pin-spacer")).toHaveCount(0);
+    const tops = await page.evaluate(() => (window as unknown as { __playTops: number[] }).__playTops);
+    expect(new Set(tops).size, `Play's top moved: ${[...new Set(tops)].join(", ")}`).toBe(1);
+    await context.close();
+  });
+
+  test("Work holds at 64px and the page's scroll becomes the strip's travel", async ({ page }) => {
     await page.goto("/");
     const work = page.locator("#work");
     await expect(work).toHaveAttribute("data-current", "input2pdf");
@@ -31,7 +63,8 @@ test.describe("1440, motion on", () => {
 
     await scrollTo(page, start);
     await expect.poll(async () => (await rect(page, "[data-work-stage]")).y).toBe(64);
-    expect((await rect(page, '[data-window="input2pdf"]')).x).toBe(64);
+    // The window is still opening when the stage arrives; once open it is on the mockup's mark.
+    await expect.poll(async () => (await rect(page, '[data-window="input2pdf"]')).x).toBe(64);
     expect((await rect(page, '[data-window="input2pdf"]')).y).toBe(96);
     await expect(work.locator("[data-work-count]")).toHaveText("01 / 02");
 
@@ -59,7 +92,7 @@ test.describe("1440, motion on", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1440);
   });
 
-  test("the taskbar's Work link lands on the pinned stage, first window at 64, 96", async ({ page }) => {
+  test("the taskbar's Work link lands on the held stage, first window at 64, 96", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("navigation").getByRole("link", { name: "Work", exact: true }).click();
     await expect.poll(async () => (await rect(page, '[data-window="input2pdf"]')).y, { timeout: 10_000 }).toBe(96);

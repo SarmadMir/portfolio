@@ -55,10 +55,12 @@ function readPlace(): string {
   }));
   const heroBottom = document.getElementById("top")?.getBoundingClientRect().bottom ?? Number.POSITIVE_INFINITY;
   const wide = window.matchMedia(WIDE_QUERY).matches;
-  return `${currentSection(tops, window.innerHeight * PROBE)}|${isPastHero({ heroBottom, barBottom: BAR_BOTTOM, wide })}`;
+  // While Work's strip travels, the choreography names the window in focus on the section.
+  const workWindow = document.getElementById("work")?.dataset.current ?? "";
+  return `${currentSection(tops, window.innerHeight * PROBE)}|${isPastHero({ heroBottom, barBottom: BAR_BOTTOM, wide })}|${workWindow}`;
 }
 
-const serverPlace = () => "home|false";
+const serverPlace = () => "home|false|";
 
 // ── the taskbar ────────────────────────────────────────────────────────────────
 
@@ -90,7 +92,7 @@ function dockGhost(dock: { eyebrow: string | null; title: string }): HTMLElement
  * lands on its end state.
  */
 export function Taskbar() {
-  const [place, pastHeroFlag] = useSyncExternalStore(subscribeScroll, readPlace, serverPlace).split("|") as [NavId, string];
+  const [place, pastHeroFlag, workWindow] = useSyncExternalStore(subscribeScroll, readPlace, serverPlace).split("|") as [NavId, string, string];
   const pastHero = pastHeroFlag === "true";
   const reduced = useReducedMotion();
 
@@ -101,7 +103,7 @@ export function Taskbar() {
 
   const collapsed = pastHero && !inside && focused === null && !opened;
   const target = lensTarget({ current: place, hovered, focused });
-  const dock = dockFor(place, WORK[0]?.title ?? null);
+  const dock = dockFor(place, (WORK.find((work) => work.id === workWindow) ?? WORK[0])?.title ?? null);
 
   const nav = useRef<HTMLElement>(null);
   const lens = useRef<HTMLSpanElement>(null);

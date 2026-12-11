@@ -1,0 +1,38 @@
+/*
+ * Work's travel, reserved in CSS.
+ *
+ * With motion on, the stage holds still for as much scroll as the strip has to
+ * travel. That stretch is part of the page's height from the first paint, and
+ * the stage is held by position: sticky, so nothing moves when the script that
+ * turns the scroll into travel arrives (a link to a later section lands where
+ * it should, before and after). The sums are the layout's own: windows of
+ * --work-window with space-8 gutters, in a content column of --work-room.
+ * motion/work-travel.ts measures the same distance from the layout.
+ *
+ * Only where scripts run: without them the strip scrolls on its own.
+ */
+@media (min-width: 48rem) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  [data-section="work"] {
+    --work-window: min(calc(var(--spacing) * 260), calc(100vw - var(--spacing) * 100));
+    --work-room: min(calc(100vw - var(--spacing) * 32), calc(var(--spacing) * 328));
+    --work-travel: max(
+      0px,
+      calc(var(--work-windows) * var(--work-window) + (var(--work-windows) - 1) * var(--spacing) * 8 - var(--work-room))
+    );
+  }
+
+  /*
+   * The room is content of the stage's own container: a sticky element holds
+   * only inside its parent's content box, so padding would not do.
+   */
+  [data-section="work"] > div::after {
+    content: "";
+    display: block;
+    height: var(--work-travel);
+  }
+
+  [data-work-stage] {
+    position: sticky;
+    top: calc(var(--spacing) * 16);
+  }
+}

@@ -9,6 +9,7 @@
 @import "../styles/material.css";
 @import "../styles/shell.css";
 @import "../styles/controls.css";
+@import "../styles/work.css";
 @source "../**/*.{ts,tsx}";
 
 /* theme-light: styles for the limestone theme only (data-theme is on <html>, or on any element). */

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 /**
  * A section of the home page: its anchor, its one-word title, its content.
@@ -11,6 +11,7 @@ export function Section({
   title,
   titleClassName = "",
   scrollMargin = "scroll-mt-14",
+  style,
   children,
 }: {
   id: string;
@@ -19,10 +20,12 @@ export function Section({
   titleClassName?: string;
   /** Where the taskbar's link lands the section. Work overrides it: its stage is pinned from the section's very top. */
   scrollMargin?: string;
+  /** Custom properties the section's own CSS reads. */
+  style?: CSSProperties;
   children: ReactNode;
 }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} data-section={id} className={`px-4 pt-12 md:px-16 md:pt-16 ${scrollMargin}`}>
+    <section id={id} aria-labelledby={`${id}-title`} data-section={id} className={`px-4 pt-12 md:px-16 md:pt-16 ${scrollMargin}`} style={style}>
       <div className="mx-auto w-full max-w-328">
         <h2 id={`${id}-title`} data-section-title className={`type-title-1 md:h-12 ${titleClassName}`}>
           {title}

@@ -6,10 +6,11 @@ import { counter, focusOf, scrollForWindow, windowAt } from "./travel-state";
 const SCRIM = 0.3;
 
 /**
- * Work, wide frame: the stage is pinned and the page's scroll becomes the
+ * Work, wide frame: the stage holds still (position: sticky, with the travel
+ * reserved under it by styles/work.css) and the page's scroll becomes the
  * strip's travel. The window in focus is full strength and the others dim, the
  * hairline fills, the counter follows, and the field trucks sideways with it.
- * Returns what puts the static strip back.
+ * Nothing here changes the page's height. Returns what puts the static strip back.
  */
 export function workTravel(scrollTo: (top: number) => void): () => void {
   const section = document.getElementById("work");
@@ -23,9 +24,6 @@ export function workTravel(scrollTo: (top: number) => void): () => void {
   const count = stage.querySelector<HTMLElement>("[data-work-count]");
   const total = windows.length;
   const restingCount = count?.textContent ?? "";
-
-  // Where the stage rests under the section's top: it is pinned exactly there.
-  const inset = Math.round(stage.getBoundingClientRect().top - section.getBoundingClientRect().top);
 
   // The strip no longer scrolls on its own, and what runs past the page's edge is cut there.
   track.scrollLeft = 0;
@@ -57,17 +55,31 @@ export function workTravel(scrollTo: (top: number) => void): () => void {
     section.dataset.current = windows[index]?.dataset.window ?? "";
   };
 
+  // A browser that does not apply the stylesheet's reservation gets the same thing here:
+  // the stage sticky, and a spacer after it as tall as the travel.
+  const reserved = getComputedStyle(stage).position === "sticky";
+  const spacer = reserved ? null : document.createElement("div");
+  if (spacer) {
+    spacer.setAttribute("aria-hidden", "true");
+    stage.after(spacer);
+    gsap.set(stage, { position: "sticky", top: Number.parseFloat(getComputedStyle(section).paddingTop) });
+  }
+  const reserve = () => {
+    if (spacer) spacer.style.height = `${distance()}px`;
+  };
+  reserve();
+
   const tween = gsap.to(track, {
     x: () => -distance(),
     ease: "none",
     scrollTrigger: {
-      trigger: stage,
-      start: `top ${inset}px`,
+      trigger: section,
+      start: "top top",
       end: () => `+=${distance()}`,
-      pin: true,
       scrub: true,
       invalidateOnRefresh: true,
       onUpdate: (self) => draw(self.progress),
+      onRefreshInit: reserve,
       onRefresh: (self) => {
         fieldSignals.pin = { start: self.start, length: self.end - self.start };
         relayoutField();
@@ -88,6 +100,7 @@ export function workTravel(scrollTo: (top: number) => void): () => void {
 
   return () => {
     track.removeEventListener("focusin", onFocus);
+    spacer?.remove();
     for (const slot of slots) slot.style.removeProperty("--dim");
     if (bar) bar.style.scale = "";
     if (count) count.textContent = restingCount;

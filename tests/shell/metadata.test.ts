@@ -47,3 +47,17 @@ describe("the share card", () => {
     expect((metadata.twitter as { card: string }).card).toBe("summary_large_image");
   });
 });
+
+describe("the home's title", () => {
+  const home = `${site.name} · ${site.role}`;
+
+  it("is the name and the role, and the share previews say the same", () => {
+    expect((metadata.title as { default: string }).default).toBe(home);
+    expect((metadata.openGraph as { title: string }).title).toBe(home);
+    expect((metadata.twitter as { title: string }).title).toBe(home);
+  });
+
+  it("leaves other pages as 'Page · name'", () => {
+    expect((metadata.title as { template: string }).template).toBe(`%s · ${site.name}`);
+  });
+});

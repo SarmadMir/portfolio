@@ -72,7 +72,7 @@ describe("the stage's inputs (what the renderer reads, wherever it runs)", () =>
 
 describe("when the stage draws", () => {
   const colours = { far: "#111111", near: "#222222", live: "#333333" };
-  const field = { count: 0, view: new Float32Array(0), depth: new Float32Array(0), anchor: new Float32Array(0), group: new Float32Array(0), seed: new Float32Array(0), quiet: new Float32Array(0) };
+  const field = { count: 0, view: new Float32Array(0), depth: new Float32Array(0), anchor: new Float32Array(0), group: new Float32Array(0), seed: new Float32Array(0), quiet: new Float32Array(0), hero: { anchor: 0, exit: 1, vanish: { x: 0, y: 0 } } };
   const palette = { ground: "#111111", stone: "#222222", seam: "#333333", groove: "#444444", hi: "#555555", sh: "#666666" };
   const empty = { still: false, colours: null, field: null, boot: null };
 

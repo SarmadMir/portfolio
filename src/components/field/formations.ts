@@ -29,7 +29,8 @@ export interface FieldLayout {
   height: number;
   /** The furthest the page scrolls. */
   maxScroll: number;
-  hero: { anchor: number };
+  /** The hero, and how far the page scrolls while it leaves (its height; one screen if not given). */
+  hero: { anchor: number; exit?: number };
   /** About: an orbit around the render's frame. */
   orbit?: Framed;
   /** Work, wide frame only: lanes that move sideways with the windows. */
@@ -71,14 +72,70 @@ export interface FieldData {
   seed: Float32Array;
   /** QUIET_LIMIT blocks of reading text (x, y, width, height each), in the space the particles are anchored in. */
   quiet: Float32Array;
+  /** The camera's pass through the hero: its particles are the ones at its anchor (see dolly). */
+  hero: HeroPass;
+}
+
+export interface HeroPass {
+  /** The scroll at which the hero is aligned; its particles are anchored here. */
+  anchor: number;
+  /** How far the page scrolls while the hero leaves: the camera's whole pass. */
+  exit: number;
+  /** Where the particles part from: the drift band's centre of mass, in the viewport. */
+  vanish: { x: number; y: number };
 }
 
 /** Far particles follow the scroll at this share of its rate; near ones at the full rate. */
 const FAR_RATE = 0.55;
 
+/** GLSL's smoothstep: 0 at or below `low`, 1 at or above `high`, eased between. */
+const smoothstep = (low: number, high: number, value: number) => {
+  const t = Math.min(1, Math.max(0, (value - low) / (high - low)));
+  return t * t * (3 - 2 * t);
+};
+
 /** Where a particle is on screen, vertically, at a scroll position. The shader does the same sum. */
 export function screenY(particle: { y: number; depth: number; anchor: number }, scroll: number): number {
   return particle.y + (particle.anchor - scroll) * (FAR_RATE + (1 - FAR_RATE) * particle.depth);
+}
+
+/**
+ * Leaving the hero is a camera move, not a page scroll: the camera travels
+ * forward into the hero's field and through it. Depth becomes distance from
+ * the camera (the nearest particle 1, the farthest `far`), and the camera
+ * covers the farthest by `through` of the hero's exit, so the nearest pass
+ * first and the farthest last. A particle is drawn where perspective puts it:
+ * its offset from the vanishing point grows as its distance shrinks. It is
+ * whole until it nears the camera, then gone by `clip`; most leave past the
+ * frame's edge before then.
+ */
+export const DOLLY = {
+  near: 1,
+  far: 3,
+  through: 0.9,
+  /** Distances, in the same units: gone at `clip`, whole from `fade` out. */
+  clip: 0.1,
+  fade: 0.3,
+  /** The most a particle grows as it nears. */
+  grow: 1.6,
+} as const;
+
+/** How far the camera is through the hero: 0 at rest, 1 once the hero's height has scrolled by. */
+export function heroExit(scroll: number, hero: { anchor: number; exit: number }): number {
+  return Math.min(1, Math.max(0, (scroll - hero.anchor) / Math.max(1, hero.exit)));
+}
+
+/** Where a hero particle is drawn at a point of the camera's pass, how large and how much of it. The shader does the same sum. */
+export function dolly(particle: { x: number; y: number; depth: number }, vanish: { x: number; y: number }, progress: number) {
+  const distance = DOLLY.far + (DOLLY.near - DOLLY.far) * particle.depth;
+  const left = distance - ((DOLLY.far - DOLLY.clip) / DOLLY.through) * progress;
+  const k = distance / Math.max(left, DOLLY.clip);
+  return {
+    x: vanish.x + (particle.x - vanish.x) * k,
+    y: vanish.y + (particle.y - vanish.y) * k,
+    scale: Math.min(DOLLY.grow, Math.sqrt(k)),
+    alpha: smoothstep(DOLLY.clip, DOLLY.fade, left),
+  };
 }
 
 /**
@@ -116,11 +173,6 @@ export function quietZones(blocks: Rect[], pin: Pin | undefined): Float32Array {
     .forEach((block, i) => zones.set([block.x, pin && block.y > pin.start ? block.y - pin.length : block.y, block.w, block.h], i * 4));
   return zones;
 }
-
-const smoothstep = (low: number, high: number, value: number) => {
-  const t = Math.min(1, Math.max(0, (value - low) / (high - low)));
-  return t * t * (3 - 2 * t);
-};
 
 /** How much of a particle is drawn at a point on screen: 0 over reading text, 1 away from it. The shader does the same sum. */
 export function quietAt(x: number, y: number, zones: Float32Array, scroll: number): number {
@@ -317,6 +369,12 @@ export function buildField(layout: FieldLayout): FieldData {
     }
   }
 
+  // The camera parts the hero's particles from the drift band's centre of mass.
+  const band = particles.filter((particle) => particle.group === GROUP.hero && particle.anchor === layout.hero.anchor);
+  const vanish = band.length
+    ? { x: band.reduce((sum, particle) => sum + particle.x, 0) / band.length, y: band.reduce((sum, particle) => sum + particle.y, 0) / band.length }
+    : { x: width / 2, y: height / 2 };
+
   const count = Math.min(particles.length, wide ? FIELD_BUDGET.wide : FIELD_BUDGET.small);
   const data: FieldData = {
     count,
@@ -326,6 +384,11 @@ export function buildField(layout: FieldLayout): FieldData {
     group: new Float32Array(count),
     seed: new Float32Array(count),
     quiet: quietZones(layout.quiet ?? [], layout.pin),
+    hero: {
+      anchor: contentScroll(Math.min(maxScroll, Math.max(0, layout.hero.anchor)), layout.pin),
+      exit: layout.hero.exit ?? height,
+      vanish,
+    },
   };
   const phase = sequence(101);
   for (let i = 0; i < count; i += 1) {

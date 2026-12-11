@@ -113,15 +113,22 @@ test.describe("the field", () => {
   });
 });
 
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 /**
  * Counts the field's pixels in a screenshot taken with everything but the
  * stage hidden: whatever is not the ground's colour is then a particle.
- * Returns how many there are in the whole frame and how many of those fall
- * inside a block of reading text.
+ * Returns how many there are in the whole frame, how many of those fall
+ * inside a block of reading text, and how many inside each named box.
  */
-async function fieldPixels(page: Page): Promise<{ anywhere: number; overText: number }> {
+async function fieldPixels(page: Page, boxes: Record<string, Box> = {}): Promise<{ anywhere: number; overText: number; in: Record<string, number>; grid: number[] }> {
   const shot = (await page.screenshot()).toString("base64");
-  return page.evaluate(async (png) => {
+  return page.evaluate(async ([png, named, cells]) => {
     const bytes = Uint8Array.from(atob(png), (character) => character.charCodeAt(0));
     const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
     const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d")!;
@@ -140,16 +147,51 @@ async function fieldPixels(page: Page): Promise<{ anywhere: number; overText: nu
       .filter((box) => box.width > 8 && box.height > 8);
     let anywhere = 0;
     let overText = 0;
+    const counts: Record<string, number> = Object.fromEntries(Object.keys(named).map((name) => [name, 0]));
+    const entries = Object.entries(named);
+    const grid = new Array<number>(cells * cells).fill(0);
     for (let y = 0; y < height; y += 1) {
       for (let x = 0; x < width; x += 1) {
         const i = (y * width + x) * 4;
         if (Math.abs(data[i] - r) + Math.abs(data[i + 1] - g) + Math.abs(data[i + 2] - b) < 12) continue;
         anywhere += 1;
         if (blocks.some((box) => x >= box.left && x < box.right - 1 && y >= box.top && y < box.bottom - 1)) overText += 1;
+        for (const [name, box] of entries) if (x >= box.x && x < box.x + box.w && y >= box.y && y < box.y + box.h) counts[name] += 1;
+        grid[Math.floor((y / height) * cells) * cells + Math.floor((x / width) * cells)] += 1;
       }
     }
-    return { anywhere, overText };
-  }, shot);
+    return { anywhere, overText, in: counts, grid };
+  }, [shot, boxes, GRID] as const);
+}
+
+/** fieldPixels' grid is this many cells a side. */
+const GRID = 12;
+
+/** How far apart two frames are: the share of their pixels that would have to move to another cell of the grid. */
+function apart(a: number[], b: number[]): number {
+  const total = a.reduce((sum, n) => sum + n, 0) + b.reduce((sum, n) => sum + n, 0);
+  return total === 0 ? 0 : a.reduce((sum, n, i) => sum + Math.abs(n - b[i]), 0) / total;
+}
+
+/**
+ * Scrolls to `top` and returns the field once the stage has drawn it there.
+ * The stage draws in a worker, and a loaded machine (every spec drawing WebGL
+ * in software) can leave it some frames behind the page, so a fixed wait can
+ * catch the frame from before the scroll. A move this size changes the frame
+ * far more than the particles' own breathing does, so it waits for that, or
+ * for a few seconds where the field rightly holds still (Work's pin).
+ */
+async function scrollAndDraw(page: Page, top: number, boxes: Record<string, Box> = {}): ReturnType<typeof fieldPixels> {
+  const before = (await fieldPixels(page)).grid;
+  const from = await page.evaluate(() => window.scrollY);
+  await page.evaluate((y) => window.scrollTo(0, y), top);
+  const to = await page.evaluate(() => window.scrollY);
+  if (Math.abs(to - from) >= 40) {
+    const until = Date.now() + 3_000;
+    while (Date.now() < until && apart((await fieldPixels(page)).grid, before) < 0.08) await page.waitForTimeout(100);
+  }
+  await page.waitForTimeout(250);
+  return fieldPixels(page, boxes);
 }
 
 for (const frame of [
@@ -169,9 +211,7 @@ for (const frame of [
       const end = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
       const seen = { anywhere: 0, overText: 0 };
       for (let y = 0; y <= end; y += 420) {
-        await page.evaluate((top) => window.scrollTo(0, top), y);
-        await page.waitForTimeout(350);
-        const pixels = await fieldPixels(page);
+        const pixels = await scrollAndDraw(page, y);
         seen.anywhere += pixels.anywhere;
         seen.overText += pixels.overText;
       }
@@ -181,6 +221,122 @@ for (const frame of [
     });
   });
 }
+
+/**
+ * Leaving the hero, the camera travels forward through its field: the
+ * particles part from the drift band's centre of mass and leave by the
+ * frame's edges, instead of being carried up the screen with the page.
+ * Each frame names boxes on the screen and, for points of the hero's exit,
+ * the most each may hold as a share of what it holds at rest. `centre` is
+ * round the band's centre (where buildField finds it); the others are where
+ * a page scroll would carry the band.
+ */
+const HIDE_ALL_BUT_STAGE = "* { visibility: hidden !important } canvas[data-stage] { visibility: visible !important }";
+
+async function heroExit(page: Page): Promise<(share: number, boxes?: Record<string, Box>) => ReturnType<typeof fieldPixels>> {
+  await page.goto("/");
+  await expect(page.locator(READY)).toHaveCount(1, { timeout: 15_000 });
+  // The field is built again once the fonts have changed the page's size: wait for that one to be drawn.
+  await page.evaluate(() => document.fonts.ready);
+  await page.addStyleTag({ content: HIDE_ALL_BUT_STAGE });
+  await expect.poll(async () => (await fieldPixels(page)).anywhere, { timeout: 10_000 }).toBeGreaterThan(400);
+  await page.waitForTimeout(600);
+  const height = await page.locator("#top").evaluate((hero) => (hero as HTMLElement).offsetHeight);
+  return (share, boxes) => scrollAndDraw(page, Math.round(height * share), boxes);
+}
+
+const PASS_1440 = {
+  centre: { x: 930, y: 414, w: 160, h: 160 },
+  // Above the band's centre and left of it: where its lower half would be carried.
+  lower: { x: 640, y: 420, w: 320, h: 160 },
+  upper: { x: 0, y: 0, w: 1440, h: 420 },
+};
+
+for (const frame of [
+  {
+    name: "1440, dark",
+    viewport: { width: 1440, height: 900 },
+    boxes: PASS_1440,
+    checks: [
+      { share: 0.25, box: "centre", most: 0.5, says: "the band opens round its centre" },
+      { share: 0.25, box: "lower", most: 1, says: "its lower half is not carried up through its centre" },
+      { share: 0.45, box: "upper", most: 0.5, says: "nothing is carried up the screen" },
+    ],
+  },
+  {
+    name: "375, dark",
+    viewport: { width: 375, height: 812 },
+    boxes: { centre: { x: 114, y: 104, w: 160, h: 160 }, top: { x: 0, y: 0, w: 375, h: 100 } },
+    // The band sits high on the small frame: its upper half parts out through the top edge, where a
+    // page scroll would pile the whole band (two and a half times the rest count by a quarter of the way).
+    checks: [
+      { share: 0.25, box: "top", most: 1, says: "nothing is carried up the screen" },
+      { share: 0.25, box: "centre", most: 0.5, says: "the band opens round its centre" },
+    ],
+  },
+]) {
+  test.describe(`leaving the hero: ${frame.name}`, () => {
+    test.use({ viewport: frame.viewport, colorScheme: "dark" });
+
+    test("the camera passes through the band: it parts round its centre and nothing is carried up with the page", async ({ page }) => {
+      test.slow();
+      const at = await heroExit(page);
+      const rest = await at(0, frame.boxes);
+      for (const { box } of frame.checks) expect(rest.in[box], `the band is in ${box} at rest`).toBeGreaterThan(40);
+      for (const { share, box, most, says } of frame.checks) {
+        const now = await at(share, frame.boxes);
+        expect(now.in[box], `${says} (${box}, at ${share * 100}% of the exit)`).toBeLessThanOrEqual(rest.in[box] * most);
+      }
+    });
+
+    test("no particle crosses reading text at any point of the pass", async ({ page }) => {
+      test.slow();
+      const at = await heroExit(page);
+      let anywhere = 0;
+      for (let step = 0; step <= 10; step += 1) {
+        const pixels = await at(step / 10);
+        expect(pixels.overText, `at ${step * 10}% of the hero's exit`).toBe(0);
+        anywhere += pixels.anywhere;
+      }
+      expect(anywhere).toBeGreaterThan(500);
+    });
+  });
+}
+
+test.describe("leaving the hero and coming back", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, colorScheme: "dark" });
+
+  test("is scrubbed by the scroll: back at the top, the field is as it was at rest", async ({ page }) => {
+    test.slow();
+    const at = await heroExit(page);
+    const rest = await at(0, PASS_1440);
+    // Out past the band (and short of the seam between the hero and About, which gathers at mid-height later).
+    const away = await at(0.45, PASS_1440);
+    expect(away.in.upper).toBeLessThan(rest.in.upper * 0.5);
+    await at(0.2);
+    const back = await at(0, PASS_1440);
+    // The particles breathe a pixel or two on their own, so the counts match closely rather than exactly.
+    expect(Math.abs(back.anywhere - rest.anywhere)).toBeLessThan(rest.anywhere * 0.1);
+    for (const box of ["centre", "lower", "upper"] as const) {
+      expect(Math.abs(back.in[box] - rest.in[box]), box).toBeLessThan(Math.max(16, rest.in[box] * 0.15));
+    }
+  });
+
+  test("reduced motion: none of it; the field keeps to the page's own parallax, as at rest", async ({ browser }) => {
+    test.slow();
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "dark", reducedMotion: "reduce" });
+    await pastBoot(context);
+    const page = await context.newPage();
+    const at = await heroExit(page);
+    const rest = await at(0, PASS_1440);
+    const later = await at(0.25, PASS_1440);
+    // Nothing parts: the band is carried up with the page, as it always was under reduced motion.
+    expect(later.in.lower).toBeGreaterThan(rest.in.lower * 1.5);
+    const back = await at(0);
+    expect(Math.abs(back.anywhere - rest.anywhere)).toBeLessThan(rest.anywhere * 0.05);
+    await context.close();
+  });
+});
 
 test.describe("the field belongs to the home page", () => {
   test.use({ viewport: { width: 1440, height: 900 }, colorScheme: "dark" });

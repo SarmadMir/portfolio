@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { HERO_FALL } from "@/components/motion/hero-fall";
+import { prefersReducedMotion, REDUCED_MOTION_QUERY } from "@/lib/motion/useReducedMotion";
 import { stage } from "@/lib/stage/client";
 import { buildField, type FieldLayout, type Rect } from "./formations";
 import { fieldSignals, onFieldRelayout } from "./signals";
@@ -51,14 +53,23 @@ function measure(): FieldLayout {
   const strip = track ? getComputedStyle(track).flexDirection === "row" : false;
   const lanes = work && strip ? { anchor: pin ? pin.start : clamp(pageBox(work).y, 0, maxScroll) } : undefined;
 
-  // Reading text: the field keeps clear of every block that says it is one.
-  const quiet = [...document.querySelectorAll<HTMLElement>("[data-field-quiet]")].map(pageBox);
+  // Reading text: the field keeps clear of every block that says it is one. The hero's words
+  // fall behind as the page leaves them (from 768px, with motion), so their block covers the whole fall.
+  const words = document.getElementById("hero-name")?.parentElement;
+  const falls = width >= 768 && !prefersReducedMotion();
+  const quiet = [...document.querySelectorAll<HTMLElement>("[data-field-quiet]")].map((element) => {
+    const box = pageBox(element);
+    return element === words && falls ? { ...box, h: box.h + height * HERO_FALL } : box;
+  });
+
+  // The camera passes through the hero's field while the hero scrolls away.
+  const hero = document.getElementById("top");
 
   return {
     width,
     height,
     maxScroll,
-    hero: { anchor: 0 },
+    hero: { anchor: 0, exit: hero?.offsetHeight || height },
     orbit: framed("[data-render]"),
     lanes,
     arc: framed('[data-field="arc"]'),
@@ -117,11 +128,15 @@ export function Field() {
     const observer = new ResizeObserver(remeasure);
     observer.observe(document.body);
     window.addEventListener("resize", remeasure, { passive: true });
+    // The hero's words fall only with motion, so the quiet block over them follows the setting.
+    const motion = window.matchMedia(REDUCED_MOTION_QUERY);
+    motion.addEventListener("change", remeasure);
     const forget = onFieldRelayout(remeasure);
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
       window.removeEventListener("resize", remeasure);
+      motion.removeEventListener("change", remeasure);
       forget();
     };
   }, [idle]);

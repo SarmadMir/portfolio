@@ -39,6 +39,7 @@ export function FieldLayer({ data, colours, still }: { data: FieldData; colours:
   useEffect(() => {
     field.setColours(colours);
     field.setQuiet(data.quiet);
+    field.setHero(data.hero);
     invalidate();
   }, [field, colours, data, geometry, invalidate]);
 

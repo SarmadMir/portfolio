@@ -1,4 +1,5 @@
 import { gsap } from "@/lib/motion/gsap";
+import { HERO_FALL } from "./hero-fall";
 
 /** A data-parallax of 1 drifts this many pixels either side of rest. */
 const REACH = 120;
@@ -37,7 +38,7 @@ export function heroFalls(): void {
   }
   if (words && hero) {
     gsap.to(words, {
-      y: () => window.innerHeight * 0.16,
+      y: () => window.innerHeight * HERO_FALL,
       opacity: 0,
       ease: "none",
       scrollTrigger: { trigger: hero, start: "top top", end: "bottom 30%", scrub: true, invalidateOnRefresh: true },

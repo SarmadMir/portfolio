@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  DOLLY,
   FIELD_BUDGET,
   GROUP,
   QUIET_LIMIT,
   buildField,
   contentScroll,
+  dolly,
+  heroExit,
   quietAt,
   quietZones,
   screenY,
@@ -310,5 +313,98 @@ describe("quiet zones: the field keeps clear of reading text", () => {
     expect(quietAt(8, 480, zones, 1000)).toBeLessThan(1);
     // And the block moves with the page: somewhere else, the same point is clear.
     expect(quietAt(100, 480, zones, 0)).toBe(1);
+  });
+});
+
+describe("leaving the hero: the camera passes through its field", () => {
+  const vanish = { x: 1000, y: 500 };
+  const near = { x: 1300, y: 260, depth: 1 };
+  const far = { x: 1300, y: 260, depth: 0 };
+  const away = (p: { x: number; y: number }) => Math.hypot(p.x - vanish.x, p.y - vanish.y);
+  const start = away(near);
+
+  it("heroExit: 0 at rest, 1 once the hero's height has scrolled by, and held there", () => {
+    const hero = { anchor: 0, exit: 900 };
+    expect(heroExit(0, hero)).toBe(0);
+    expect(heroExit(-40, hero)).toBe(0);
+    expect(heroExit(450, hero)).toBe(0.5);
+    expect(heroExit(900, hero)).toBe(1);
+    expect(heroExit(4000, hero)).toBe(1);
+  });
+
+  it("carries the pass to the scene: the hero's anchor, its height, and a vanishing point at the band's centre of mass", () => {
+    const field = buildField({ ...wide, hero: { anchor: 0, exit: 960 } });
+    expect(field.hero.anchor).toBe(0);
+    expect(field.hero.exit).toBe(960);
+    const band = particles(wide).filter((p) => p.anchor === 0 && p.group === GROUP.hero);
+    const mean = (pick: (p: (typeof band)[number]) => number) => band.reduce((t, p) => t + pick(p), 0) / band.length;
+    expect(field.hero.vanish.x).toBeCloseTo(mean((p) => p.x), 3);
+    expect(field.hero.vanish.y).toBeCloseTo(mean((p) => p.y), 3);
+    // Without a measured height the hero is one screen tall.
+    expect(buildField(wide).hero.exit).toBe(wide.height);
+  });
+
+  it("at rest every particle is on its mark, whole and its own size", () => {
+    for (const depth of [0, 0.4, 1]) {
+      expect(dolly({ ...near, depth }, vanish, 0)).toEqual({ x: near.x, y: near.y, scale: 1, alpha: 1 });
+    }
+  });
+
+  it("particles part away from the vanishing point along the line from it, further at every step", () => {
+    let last = start;
+    for (let step = 1; step <= 20; step += 1) {
+      const at = dolly({ ...near, depth: 0.5 }, vanish, step / 40);
+      // Still on the ray from the vanishing point through its mark.
+      const cross = (at.x - vanish.x) * (near.y - vanish.y) - (at.y - vanish.y) * (near.x - vanish.x);
+      expect(Math.abs(cross) / (start * away(at))).toBeLessThan(1e-9);
+      expect(away(at)).toBeGreaterThan(last);
+      last = away(at);
+    }
+  });
+
+  it("is depth, not a zoom: near particles part fast while far ones barely move", () => {
+    const early = 0.12;
+    expect(away(dolly(near, vanish, early)) / start).toBeGreaterThan(1.5);
+    expect(away(dolly(far, vanish, early)) / start).toBeLessThan(1.2);
+    // And at every point of the pass, nearer is further out.
+    for (const progress of [0.05, 0.1, 0.2]) {
+      const spread = [0, 0.25, 0.5, 0.75, 1].map((depth) => away(dolly({ ...near, depth }, vanish, progress)));
+      for (let i = 1; i < spread.length; i += 1) expect(spread[i]).toBeGreaterThan(spread[i - 1]);
+    }
+  });
+
+  it("passes every particle before the hero has gone: the nearest first, the farthest last", () => {
+    const gone = (depth: number) => {
+      for (let step = 0; step <= 1000; step += 1) if (dolly({ ...near, depth }, vanish, step / 1000).alpha === 0) return step / 1000;
+      return Infinity;
+    };
+    expect(gone(1)).toBeLessThan(0.35);
+    // One step of the search past `through`: at exactly `through` it is a float's width from gone.
+    expect(gone(0)).toBeLessThanOrEqual(DOLLY.through + 0.001);
+    expect(gone(0)).toBeGreaterThan(0.8);
+    expect(gone(0.5)).toBeGreaterThan(gone(1));
+    expect(gone(0)).toBeGreaterThan(gone(0.5));
+    // Whole until it nears the camera, so the field thins out at the edges rather than fading at large.
+    expect(dolly(far, vanish, 0.5).alpha).toBe(1);
+    expect(dolly(near, vanish, 0.1).alpha).toBe(1);
+  });
+
+  it("grows a particle a little as it nears, never more than the bound", () => {
+    let last = 1;
+    for (let step = 0; step <= 40; step += 1) {
+      const { scale } = dolly(near, vanish, step / 40);
+      expect(scale).toBeGreaterThanOrEqual(last);
+      expect(scale).toBeLessThanOrEqual(DOLLY.grow);
+      last = scale;
+    }
+    expect(last).toBe(DOLLY.grow);
+  });
+
+  it("is scrubbed by the scroll: the same scroll puts every particle in the same place, either way", () => {
+    const hero = { anchor: 0, exit: 900 };
+    const there = [0, 220, 540, 880].map((scroll) => dolly(near, vanish, heroExit(scroll, hero)));
+    const back = [880, 540, 220, 0].map((scroll) => dolly(near, vanish, heroExit(scroll, hero))).reverse();
+    expect(back).toEqual(there);
+    expect(back[0]).toEqual({ x: near.x, y: near.y, scale: 1, alpha: 1 });
   });
 });

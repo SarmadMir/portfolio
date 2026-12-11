@@ -10,6 +10,7 @@ import {
   advance,
   aimFromDrag,
   aimFromKeys,
+  aimText,
   createGame,
   positionAt,
   previewArc,
@@ -179,5 +180,14 @@ describe("advance", () => {
     for (let i = 0; i < 6; i++) stepGame(b, STEP);
     expect(a.ball.x).toBeCloseTo(b.ball.x, 6);
     expect(a.ball.y).toBeCloseTo(b.ball.y, 6);
+  });
+});
+
+describe("aimText", () => {
+  it("says the angle in degrees and the power in percent, rounded", () => {
+    expect(aimText(52, 0.88)).toBe("Angle 52 degrees, power 88 percent");
+    expect(aimText(50.4, 0.876)).toBe("Angle 50 degrees, power 88 percent");
+    expect(aimText(5, 0.2)).toBe("Angle 5 degrees, power 20 percent");
+    expect(aimText(85, 1)).toBe("Angle 85 degrees, power 100 percent");
   });
 });

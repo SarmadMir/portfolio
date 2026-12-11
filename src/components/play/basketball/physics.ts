@@ -92,6 +92,11 @@ export function aimFromKeys(angleDeg: number, power: number): Aim {
   return launch(angle, clamp(power, 0, 1) * MAX_SPEED);
 }
 
+/** The aim as a screen reader says it: whole degrees, whole percent. */
+export function aimText(angleDeg: number, power: number): string {
+  return `Angle ${Math.round(angleDeg)} degrees, power ${Math.round(power * 100)} percent`;
+}
+
 /** Closed form of the flight, before any collision. */
 export function positionAt(from: Point, vx: number, vy: number, t: number): Point {
   return { x: from.x + vx * t, y: from.y + vy * t - 0.5 * GRAVITY * t * t };

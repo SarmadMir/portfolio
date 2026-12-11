@@ -48,12 +48,10 @@ export function Cursor() {
     const root = document.documentElement;
     window.addEventListener("pointermove", move, { passive: true });
     window.addEventListener("pointerdown", move, { passive: true });
-    window.addEventListener("blur", hide);
     root.addEventListener("pointerleave", hide);
     return () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerdown", move);
-      window.removeEventListener("blur", hide);
       root.removeEventListener("pointerleave", hide);
       hide();
     };

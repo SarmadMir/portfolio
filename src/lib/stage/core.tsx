@@ -20,7 +20,13 @@ const GL = { antialias: true, alpha: true, powerPreference: "high-performance" }
 
 let root: ReconcilerRoot<Surface> | null = null;
 
-const fit = ({ width, height, dpr }: StageSize) => ({ size: { width, height, top: 0, left: 0 }, dpr });
+/**
+ * Every configuration of the root, at the start and on each resize. R3F reads a
+ * configuration without a frameloop as "always", and resets its clock when the
+ * loop changes, so the loop is stated every time: "demand", and <Frames> in
+ * StageRoot decides when frames are drawn.
+ */
+const fit = ({ width, height, dpr }: StageSize) => ({ size: { width, height, top: 0, left: 0 }, dpr, frameloop: "demand" as const });
 
 export function handle(message: ToStage, reply: (message: FromStage) => void): void {
   switch (message.type) {
@@ -31,9 +37,8 @@ export function handle(message: ToStage, reply: (message: FromStage) => void): v
       try {
         const created = createRoot<Surface>(message.canvas);
         root = created;
-        // frameloop stays "demand": <Frames> in StageRoot decides when frames are drawn.
         created
-          .configure({ ...fit(message), gl: GL, frameloop: "demand" })
+          .configure({ ...fit(message), gl: GL })
           .then(() => created.render(<StageRoot reply={reply} />))
           .catch(failed);
       } catch {

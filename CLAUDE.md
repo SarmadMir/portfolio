@@ -8,7 +8,7 @@ Read `../command-center/PORTFOLIO_BRIEF.md` first: its stack (§7), budgets (§9
 One page (`/`) in five sections: hero, About, Work, Play, Contact. Every section is server-rendered and complete without script; motion, the field and the boot are layered over it. Content that Sarmad has not supplied yet is written `[placeholder: …]` through `<Pending>`.
 
 ## Map
-- `src/app/layout.tsx` (fonts, theme bootstrap, the boot's once-per-session head script) → `src/app/providers.tsx` (theme, the one Lenis, the stage) → `src/app/(site)/layout.tsx` (skip link, boot, field, taskbar, theme control) → `src/app/(site)/page.tsx` (the sections, then `Choreography`). `src/app/lab/` is outside the site group: dev pages, noindex (`/lab/tokens`, `/lab/cube` which replays the boot, and the unused slots `field`, `lens`, `fold`).
+- `src/app/layout.tsx` (fonts, theme bootstrap, the boot's once-per-session head script) → `src/app/providers.tsx` (theme, the one Lenis, the stage) → `src/app/(site)/layout.tsx` (skip link, boot, field, taskbar, theme control) → `src/app/(site)/page.tsx` (the sections, then `Choreography`). `src/app/lab/` is outside the site group: dev pages, noindex (`/lab/tokens`, `/lab/cube` which replays the boot).
 - `src/styles/tokens.json` → `npm run tokens` → `src/styles/tokens.css`. Generated, never hand-edited; see `src/styles/README.md`. Other stylesheets: `material.css` (stone, grain, frosted slate), `controls.css`, `frames.css`, `shell.css` (taskbar), `work.css` (the strip and its reserved travel), `reveals.css` (arrivals), `boot.css` (the veil).
 - `src/content/*.ts`, `src/config/site.ts`: all copy and links. `src/config/metadata.ts`, `src/app/sitemap.ts`, `src/app/robots.ts`: SEO.
 - `src/lib/stage/`: **the stage**, the page's one canvas and one WebGL context. three.js and R3F run in a Web Worker on an OffscreenCanvas (`stage.worker.ts` → `core.tsx` → `StageRoot.tsx`). `Stage.tsx` is the page side: it starts the worker, and draws on the page instead when a worker cannot hold a canvas or has no WebGL there (Safari 16). `protocol.ts` is every message, `client.ts` the page's handle (`stage.set()`, `stage.subscribe`), `inputs.ts` what scenes read inside the stage. three.js must never be imported by anything that runs on the page (an e2e test checks the chunks).
@@ -18,7 +18,7 @@ One page (`/`) in five sections: hero, About, Work, Play, Contact. Every section
 - `src/components/shell/`: `Taskbar.tsx` (pill at the top from 768px, bar at the bottom on phones; Flip morph to the docked title, the lens), `taskbar-state.ts`, `ThemeControl.tsx`.
 - `src/components/sections/`: the five sections, `Section.tsx`, `ContactForm.tsx` (posts to `src/app/api/contact/route.ts`; rules in `src/lib/contact.ts`).
 - `src/components/play/`: `GameSlot.tsx` loads each game's chunk when its beat is near. `basketball/` (physics, 2D canvas drawing), `chess/` (board on chess.js, `opponent.ts`).
-- `src/lib/motion/`: `gsap.ts` (gsap, ScrollTrigger, useGSAP), `flip.ts` / `draw-svg.ts` / `morph-svg.ts` (opt-in plugins), `SmoothScroll.tsx` (the one Lenis, `useLenis()`), `tokens.ts` (durations and eases read from CSS), `useReducedMotion.ts`.
+- `src/lib/motion/`: `gsap.ts` (gsap, ScrollTrigger, useGSAP), `flip.ts` (the opt-in Flip plugin), `SmoothScroll.tsx` (the one Lenis, `useLenis()`), `tokens.ts` (durations and eases read from CSS), `useReducedMotion.ts`.
 - `src/lib/theme/`: `ThemeProvider.tsx` (`useTheme()`), `theme.ts` (rules and the inline bootstrap).
 
 ## Rules

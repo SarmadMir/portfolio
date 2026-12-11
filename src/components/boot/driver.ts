@@ -100,6 +100,8 @@ export function startDriver(options: DriverOptions): Driver {
   let lift: { from: ScreenRect; to: DOMRect | null } | null = null;
   let last = "";
   let frame = 0;
+  /** Set once the input listeners are attached (below); land() lets go of them. */
+  let detachInput = () => {};
 
   root.setAttribute(BOOT_ATTRIBUTE, "running");
   if (variant === "site") fieldSignals.reveal = 0;
@@ -190,6 +192,7 @@ export function startDriver(options: DriverOptions): Driver {
     if (landing || disposed) return;
     landing = true;
     gsap.ticker.remove(tick);
+    detachInput();
     // The cube's last frame is the end state (the ground and nothing else), whether it was reached or skipped to.
     show();
     write(false);
@@ -238,6 +241,13 @@ export function startDriver(options: DriverOptions): Driver {
   window.addEventListener("keydown", onKey);
   elements.root.addEventListener("wheel", hold, { passive: false });
   elements.root.addEventListener("touchmove", hold, { passive: false });
+  /** Nothing is left to skip or hold once the run has ended, so the listeners go then, not when the component does. */
+  const detach = () => {
+    window.removeEventListener("keydown", onKey);
+    elements.root.removeEventListener("wheel", hold);
+    elements.root.removeEventListener("touchmove", hold);
+  };
+  detachInput = detach;
   gsap.ticker.add(tick);
 
   return {
@@ -248,9 +258,7 @@ export function startDriver(options: DriverOptions): Driver {
       gsap.ticker.remove(tick);
       window.clearTimeout(skipTimer);
       cancelAnimationFrame(frame);
-      window.removeEventListener("keydown", onKey);
-      elements.root.removeEventListener("wheel", hold);
-      elements.root.removeEventListener("touchmove", hold);
+      detach();
       if (!finished) {
         // Cut short (the route was hidden or left): leave the page as it would be landed.
         releasePage();

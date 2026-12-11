@@ -18,4 +18,4 @@ npm run e2e            # Playwright runtime specs (needs a build)
 npm run qa:lighthouse  # brief §9 budgets on / (needs a build, Node 22.19+)
 ```
 
-`/` is the dev home (token swatches and the type scale). `/lab` holds the prototype slots: cube, field, lens, fold.
+`/` is a one-page site: hero, About, Work, Play and Contact. `/lab` holds dev pages (noindex): `/lab/tokens` shows the token swatches and the type scale, and `/lab/cube` replays the boot.

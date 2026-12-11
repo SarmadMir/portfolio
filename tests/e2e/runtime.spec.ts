@@ -113,28 +113,20 @@ test.describe("fonts", () => {
 });
 
 test.describe("lab", () => {
-  test("lists the four slots", async ({ page }) => {
+  test("lists the cube and the tokens", async ({ page }) => {
     await page.goto("/lab");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lab");
-    await expect(page.getByRole("listitem").getByRole("link")).toHaveText(["Cube", "Field", "Lens", "Fold", "Tokens"]);
+    await expect(page.getByRole("listitem").getByRole("link")).toHaveText(["Cube", "Tokens"]);
   });
 
-  // The cube slot holds the boot prototype; tests/e2e/lab-cube.spec.ts covers it.
-  for (const [slug, title] of [
-    ["field", "Field"],
-    ["lens", "Lens"],
-    ["fold", "Fold"],
-  ]) {
-    test(`/lab/${slug} is a noindex page with only its title`, async ({ page }) => {
-      await page.goto(`/lab/${slug}`);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
-      await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
-      await expect(page.locator("main > *")).toHaveCount(2); // the breadcrumb and the title
-    });
-  }
+  // The cube page replays the boot (tests/e2e/lab-cube.spec.ts); the tokens page is the swatches.
+  test("/lab/tokens is a noindex page", async ({ page }) => {
+    await page.goto("/lab/tokens");
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
+  });
 
-  test("has a way back to the lab index and to the dev home", async ({ page }) => {
-    await page.goto("/lab/fold");
+  test("has a way back to the lab index and to the home page", async ({ page }) => {
+    await page.goto("/lab/tokens");
     const crumbs = page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link");
     await expect(crumbs).toHaveText(["Home", "Lab"]);
     await crumbs.nth(1).click();

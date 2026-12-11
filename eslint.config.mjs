@@ -17,7 +17,7 @@ const gsapOwner = [
 const gsapOwnerPatterns = [
   {
     group: ["gsap/*"],
-    message: 'Import ScrollTrigger from "@/lib/motion/gsap" and effect plugins from "@/lib/motion/{flip,split-text,draw-svg,morph-svg}".',
+    message: 'Import ScrollTrigger from "@/lib/motion/gsap" and effect plugins from "@/lib/motion/flip".',
   },
 ];
 const lenisOwner = [{ name: "lenis", message: "One scroll runtime: use useLenis() from @/lib/motion/SmoothScroll." }];
@@ -26,7 +26,7 @@ const canvasOwner = [
   {
     name: "@react-three/fiber",
     importNames: ["Canvas"],
-    message: "One WebGL context per page: register with useSharedCanvas() and render into drei's <View>.",
+    message: "One WebGL context per page, and the stage owns it: put a 3D scene inside src/lib/stage/StageRoot.tsx and feed it plain data through stage.set().",
   },
 ];
 
@@ -45,11 +45,6 @@ const eslintConfig = defineConfig([
     // The motion runtime owns GSAP and Lenis.
     files: ["src/lib/motion/**"],
     rules: restrict([...banned, ...canvasOwner], bannedPatterns),
-  },
-  {
-    // The shared canvas owns <Canvas>.
-    files: ["src/lib/three/SharedCanvas.tsx"],
-    rules: restrict([...banned, ...gsapOwner, ...lenisOwner], [...bannedPatterns, ...gsapOwnerPatterns, ...lenisOwnerPatterns]),
   },
   // Override default ignores of eslint-config-next.
   globalIgnores([

@@ -1,3 +1,6 @@
+import type { CubePalette } from "@/components/boot/cube-object";
+import type { Milestone } from "@/components/boot/loading";
+import type { Rig } from "@/components/boot/rig";
 import type { FieldData } from "@/components/field/formations";
 
 /**
@@ -19,7 +22,19 @@ export interface StageState {
   still: boolean;
   colours: StageColours | null;
   field: FieldData | null;
+  /** The boot's cube is on the stage, in these colours. Null once it has landed. */
+  boot: { palette: CubePalette } | null;
 }
+
+/**
+ * The boot's cube for one frame: the parts of the rig it is drawn from. The
+ * page owns the rig and its time (it also moves the loader and the mark with
+ * it); the stage only draws what it is sent.
+ */
+export type BootFrame = Pick<Rig, "cubies" | "turn" | "pose">;
+
+/** What the stage reports back while a boot runs: its chunk has loaded, the face is built, a frame is drawn. */
+export type BootReport = Extract<Milestone, "chunk" | "texture" | "canvas">;
 
 /** What changes while the page moves. Read on each frame; never re-renders anything. */
 export interface StageFrame {
@@ -45,6 +60,7 @@ export type ToStage =
   | ({ type: "init"; canvas: OffscreenCanvas | HTMLCanvasElement } & StageSize)
   | ({ type: "resize" } & StageSize)
   | { type: "state"; patch: Partial<StageState> }
-  | { type: "frame"; frame: StageFrame };
+  | { type: "frame"; frame: StageFrame }
+  | { type: "boot"; frame: BootFrame };
 
-export type FromStage = { type: "ready" };
+export type FromStage = { type: "ready" } | { type: "boot"; milestone: BootReport };

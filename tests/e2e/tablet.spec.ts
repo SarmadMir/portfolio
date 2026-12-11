@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, pastBoot, test, type Page } from "./fixtures";
 
 /**
  * Between the two drawn frames. The system is drawn at 1440 and at 375; this is
@@ -92,6 +92,7 @@ test.describe("1024", () => {
 
   test("the wide compositions begin: two columns, and nothing wider than the page", async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width: 1024, height: 768 }, reducedMotion: "reduce" });
+    await pastBoot(context);
     const page = await context.newPage();
     await page.goto("/");
     expect(await pageWidth(page)).toBe(1024);

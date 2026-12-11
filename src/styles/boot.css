@@ -1,12 +1,12 @@
 /*
  * The boot (src/components/boot). Its state is data-boot on <html>:
  *   (absent)  a first visit: the veil covers the page, in the server's HTML
- *   running   the cube is on screen: the shared canvas is raised above the veil
+ *   running   the cube is on screen: the stage's canvas is raised above the veil
  *   fading    reduced motion's cross-fade: veil, canvas and overlay fade together
  *   done      the page is showing; set before first paint when the session has seen the boot
  */
 
-/* While the boot runs, the shared canvas sits at z-boot, above the veil (z-scrim); the overlay is above it. */
+/* While the boot runs, the stage's canvas sits at z-boot, above the veil (z-scrim); the overlay is above it. */
 html[data-boot="running"],
 html[data-boot="fading"] {
   --canvas-z: var(--z-boot);

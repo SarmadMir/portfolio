@@ -30,7 +30,7 @@ export function handle(message: ToStage, reply: (message: FromStage) => void): v
       root = created;
       // frameloop stays "demand": <Frames> in StageRoot decides when frames are drawn.
       void created.configure({ ...fit(message), gl: GL, frameloop: "demand" }).then(() => {
-        created.render(<StageRoot onReady={() => reply({ type: "ready" })} />);
+        created.render(<StageRoot reply={reply} />);
       });
       return;
     }
@@ -42,6 +42,9 @@ export function handle(message: ToStage, reply: (message: FromStage) => void): v
       return;
     case "frame":
       inputs.setFrame(message.frame);
+      return;
+    case "boot":
+      inputs.setBootFrame(message.frame);
       return;
   }
 }

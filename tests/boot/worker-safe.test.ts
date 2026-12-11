@@ -3,8 +3,8 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * The scene is lifted into a worker unchanged: everything it imports must be free of the
- * DOM. Colours, tokens, size and reduced motion arrive through the run; results leave through run.mark.
+ * The scene runs in the stage's worker: everything it imports must be free of the DOM.
+ * Colours arrive as props, each frame's cube through `read`, and results leave through `report`.
  */
 const SCENE_SIDE = [
   "BootScene.tsx",
@@ -17,7 +17,6 @@ const SCENE_SIDE = [
   "model.ts",
   "pose.ts",
   "rig.ts",
-  "run.ts",
   "timeline.ts",
   "transforms.ts",
 ];
@@ -35,8 +34,8 @@ describe("the scene side of the boot is worker-safe", () => {
     if (file !== "face-canvas.ts") expect(code).not.toMatch(/\bdocument\b|HTMLCanvasElement/);
   });
 
-  it("imports neither drei nor the canvas host", () => {
-    for (const file of SCENE_SIDE) expect(source(file)).not.toMatch(/drei|CanvasHost/);
+  it("imports neither drei nor anything of the page's side of the boot", () => {
+    for (const file of SCENE_SIDE) expect(source(file)).not.toMatch(/drei|CanvasHost|\.\/(driver|Boot|run|session|palette|arrive)"/);
   });
 
   it("reaches the DOM only in face-canvas.ts's fallback, behind an OffscreenCanvas check", () => {

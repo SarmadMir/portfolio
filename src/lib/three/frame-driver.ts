@@ -1,7 +1,8 @@
-import type { RenderMode } from "./host-state";
+/** How often the canvas renders: every frame, only when asked, or not at all. */
+export type RenderMode = "always" | "demand" | "never";
 
 /**
- * Decides when the shared canvas is asked for frames, and keeps its clock
+ * Decides when the stage's canvas is asked for frames, and keeps its clock
  * honest across the gaps.
  *
  * The R3F frameloop itself never changes (it stays "demand"). R3F resets its

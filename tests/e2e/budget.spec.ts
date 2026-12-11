@@ -4,8 +4,9 @@ import { expect, test } from "@playwright/test";
  * Brief §9: route JS under 250 KB gzipped, excluding lazy 3D and game chunks.
  * Measured here because Lighthouse's script total cannot leave anything out:
  * it would count the stage's worker (three.js), which the page's own thread
- * never loads. What is counted: every script the page itself runs on a load of
- * /, up to the stage's first frame, at its size on the wire.
+ * never loads. What is counted: every script the page itself runs on a first
+ * visit to / (the boot plays), up to the stage's first frame of the field, at
+ * its size on the wire.
  */
 const BUDGET = 250 * 1024;
 

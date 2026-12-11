@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, pastBoot, test } from "./fixtures";
 
 /**
  * The field: one particle layer behind the whole page, drawn on the stage (the
@@ -94,6 +94,7 @@ test.describe("the field", () => {
 
   test("reduced motion: the stage still draws the field, at rest", async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+    await pastBoot(context);
     const page = await context.newPage();
     await page.goto("/");
     await expect(page.locator(READY)).toHaveCount(1, { timeout: 15_000 });

@@ -88,15 +88,18 @@ export function workTravel(scrollTo: (top: number) => void): () => void {
     },
   });
 
-  // Focus that lands in a window off to the side brings the strip to it.
-  const onFocus = (event: FocusEvent) => {
+  // Focus in a window off to the side brings the strip to it: when it lands there, and when it
+  // was there already as the travel began (a visitor can tab into Work before this has run).
+  const bringTo = (focused: Element | null) => {
     const trigger = tween.scrollTrigger;
-    if (!trigger) return;
-    const index = windows.findIndex((element) => element.contains(event.target as Node));
+    if (!trigger || !focused) return;
+    const index = windows.findIndex((element) => element.contains(focused));
     if (index < 0 || index === windowAt(trigger.progress, total)) return;
     scrollTo(scrollForWindow(trigger.start, trigger.end, index, total));
   };
+  const onFocus = (event: FocusEvent) => bringTo(event.target as Element | null);
   track.addEventListener("focusin", onFocus);
+  bringTo(document.activeElement);
 
   return () => {
     track.removeEventListener("focusin", onFocus);

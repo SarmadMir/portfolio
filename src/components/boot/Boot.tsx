@@ -1,18 +1,15 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Mark } from "@/components/Mark";
 import { useReducedMotion } from "@/lib/motion/useReducedMotion";
 import { readMotionTokens } from "@/lib/motion/motion-tokens";
+import { stage as canvas } from "@/lib/stage/client";
 import { startDriver, type BootInfo, type Driver } from "./driver";
 import { readPalette } from "./palette";
 import { createRun, newSeed } from "./run";
 import { BOOT_ATTRIBUTE } from "./session";
-
-// three, R3F and drei: requested as soon as a boot starts, not at idle. Never named by the document's own scripts.
-const BootView = dynamic(() => import("./BootView"), { ssr: false });
 
 /** The Home slot's mark, which the boot's mark lands on. */
 export const HOME_MARK = '[data-item="home"] svg';
@@ -44,9 +41,11 @@ function readWanted(variant: "site" | "lab"): boolean {
  * The boot sequence. Renders, in the page's tree, the veil that covers the
  * page (in the server's HTML, so a first visit never shows the hero before
  * the cube), and on the client the overlay (loader, Skip, the mark that
- * flies to Home) in a portal at the body, above the canvas, plus the cube's
- * scene. Everything that moves is the driver's (driver.ts); this component
- * only decides whether a run exists and which parts of it are mounted.
+ * flies to Home) in a portal at the body, above the canvas. The cube itself
+ * is drawn by the stage (the page's one canvas, in a worker): this component
+ * asks for it while a run is on. Everything that moves is the driver's
+ * (driver.ts); this component only decides whether a run exists and which
+ * parts of it are up.
  */
 export function Boot({ variant = "site", runId = 0, manual, onInfo, homeSelector = HOME_MARK }: BootProps) {
   const mounted = useSyncExternalStore(subscribeNone, readMounted, readNotMounted);
@@ -86,6 +85,19 @@ export function Boot({ variant = "site", runId = 0, manual, onInfo, homeSelector
   useEffect(() => {
     latest.current = { onInfo, manual, homeSelector };
   });
+
+  // The cube is on the stage for as long as the run needs it. The stage starts its renderer at once
+  // (not at idle) and reports back what it has loaded, which is part of the boot's real progress.
+  const cubeUp = run !== null && stage === "running";
+  useEffect(() => {
+    if (!run || !cubeUp) return;
+    const forget = canvas.onBoot((report) => run.mark(report));
+    canvas.set({ boot: { palette: run.palette } });
+    return () => {
+      forget();
+      canvas.set({ boot: null });
+    };
+  }, [run, cubeUp]);
 
   const overlayUp = run !== null && stage !== "done";
   useEffect(() => {
@@ -135,7 +147,6 @@ export function Boot({ variant = "site", runId = 0, manual, onInfo, homeSelector
     <>
       {/* In the server's HTML: the page is covered from the first paint. The hero's name is painted under it (it stays the LCP). */}
       <div data-boot-veil={variant} aria-hidden className="fixed inset-0 z-(--z-scrim) bg-ground" />
-      {run && stage === "running" ? <BootView run={run} /> : null}
       {run && overlayUp
         ? createPortal(
             <div

@@ -14,7 +14,7 @@ export interface BootRun {
   readonly palette: CubePalette;
   readonly motion: MotionMode;
   readonly milestones: Milestones;
-  /** Something the boot waits for has arrived. */
+  /** Something the boot waits for has arrived: seen on the page, or reported by the stage. */
   mark(milestone: Milestone): void;
   /** Load progress, 0–100, from the milestones. */
   progress(): number;

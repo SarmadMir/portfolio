@@ -1,6 +1,7 @@
 import { fieldSignals } from "@/components/field/signals";
 import { gsap } from "@/lib/motion/gsap";
 import type { MotionTokens } from "@/lib/motion/motion-tokens";
+import { stage } from "@/lib/stage/client";
 import { arrivalItems, arrive, holdItems } from "./arrive";
 import { faceRect, type ScreenRect } from "./framing";
 import { stalled } from "./loading";
@@ -62,10 +63,10 @@ const aspectOf = () => {
 };
 
 /**
- * Runs one boot: advances the rig on the GSAP ticker, writes the overlay's DOM,
- * flies the mark, and lands. It is the only thing that owns time. The scene
- * reads the rig it advances. Every skip, the stall limit and the sequence's
- * own end go through land().
+ * Runs one boot: advances the rig on the GSAP ticker, sends the stage the cube
+ * for each frame, writes the overlay's DOM, flies the mark, and lands. It is the
+ * only thing that owns time. Every skip, the stall limit and the sequence's own
+ * end go through land().
  */
 export function startDriver(options: DriverOptions): Driver {
   const { run, tokens, reduced, variant, elements, manual, homeSelector, onStage, onInfo } = options;
@@ -85,10 +86,13 @@ export function startDriver(options: DriverOptions): Driver {
   root.setAttribute(BOOT_ATTRIBUTE, "running");
   if (variant === "site") fieldSignals.reveal = 0;
 
-  // Real loading. The scene marks the chunk's work (texture, canvas); the rest is observed here.
+  // Real loading. The stage reports its own (chunk, texture, canvas: Boot.tsx passes them to run.mark); the rest is observed here.
   void document.fonts.ready.then(() => run.mark("fonts"));
-  void import("./BootView").then(() => run.mark("chunk"));
   if (variant === "lab") run.mark("field");
+
+  /** The cube as it stands, for the stage to draw. */
+  const show = () => stage.boot({ cubies: rig.cubies, turn: rig.turn, pose: rig.pose });
+  show();
 
   const skipTimer = window.setTimeout(() => {
     skipArmed = true;
@@ -156,6 +160,7 @@ export function startDriver(options: DriverOptions): Driver {
       return;
     }
     advanceRig(rig, Math.min(deltaTime, MAX_FRAME_MS), manualProgress ?? run.progress(), aspectOf());
+    show();
     write();
     if (rig.sequence.phase === "landed") land();
   }
@@ -164,6 +169,8 @@ export function startDriver(options: DriverOptions): Driver {
     if (landing || disposed) return;
     landing = true;
     gsap.ticker.remove(tick);
+    // The cube's last frame is the end state (the ground and nothing else), whether it was reached or skipped to.
+    show();
     write(false);
     if (variant === "site") fieldSignals.reveal = 1;
     // The cube goes first: the canvas shows only the field over the veil (the same ground), then the veil goes.

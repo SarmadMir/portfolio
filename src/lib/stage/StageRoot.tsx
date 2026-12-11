@@ -1,9 +1,10 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import BootScene from "@/components/boot/BootScene";
 import { FieldLayer } from "@/components/field/FieldLayer";
-import { createFrameDriver } from "@/lib/three/frame-driver";
-import type { RenderMode } from "@/lib/three/host-state";
+import { createFrameDriver, type RenderMode } from "@/lib/three/frame-driver";
 import { inputs } from "./inputs";
+import type { BootReport, FromStage } from "./protocol";
 
 const now = () => performance.now();
 const setTimer = (run: () => void, delay: number) => setTimeout(run, delay);
@@ -48,19 +49,23 @@ function FirstFrame({ onDrawn }: { onDrawn: () => void }) {
 }
 
 /**
- * Everything the stage draws, as one R3F tree. It is rendered by core.tsx into
- * the page's only canvas, in a worker where the browser allows. Nothing in or
- * under this component may touch the DOM.
+ * Everything the stage draws, as one R3F tree: the field, and over it the
+ * boot's cube while a boot runs. It is rendered by core.tsx into the page's
+ * only canvas, in a worker where the browser allows. Nothing in or under this
+ * component may touch the DOM.
  */
-export function StageRoot({ onReady }: { onReady: () => void }) {
+export function StageRoot({ reply }: { reply: (message: FromStage) => void }) {
   const state = useSyncExternalStore(inputs.subscribe, inputs.state, inputs.state);
   const drawing = state.field !== null && state.colours !== null;
+  const ready = useCallback(() => reply({ type: "ready" }), [reply]);
+  const report = useCallback((milestone: BootReport) => reply({ type: "boot", milestone }), [reply]);
 
   return (
     <>
       <Frames mode={state.still ? "demand" : "always"} />
       {state.field && state.colours ? <FieldLayer data={state.field} colours={state.colours} still={state.still} /> : null}
-      {drawing ? <FirstFrame onDrawn={onReady} /> : null}
+      {state.boot ? <BootScene palette={state.boot.palette} read={inputs.bootFrame} report={report} /> : null}
+      {drawing ? <FirstFrame onDrawn={ready} /> : null}
     </>
   );
 }

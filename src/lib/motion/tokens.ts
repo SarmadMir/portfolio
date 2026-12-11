@@ -1,4 +1,4 @@
-import { cubicBezier, parseCubicBezier, parseDuration } from "@/app/lab/cube/motion-tokens";
+import { cubicBezier, parseCubicBezier, parseDuration } from "@/lib/motion/motion-tokens";
 
 /**
  * The system's motion tokens in the units GSAP takes: seconds, and eases as

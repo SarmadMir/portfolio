@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, pastBoot, test, type Page } from "./fixtures";
 
 /**
  * The page's motion, with motion on: Work pins and travels, things arrive as
@@ -34,6 +34,7 @@ test.describe("1440, motion on", () => {
 
     // With scripts, the reserved stretch is exactly the strip's travel, and Play is where it will stay.
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await pastBoot(context);
     const page = await context.newPage();
     await page.addInitScript(() => {
       const tops: number[] = [];
@@ -103,10 +104,28 @@ test.describe("1440, motion on", () => {
     await page.goto("/");
     const start = await sectionTop(page, "work");
     await scrollTo(page, start);
-    await expect.poll(async () => (await rect(page, "[data-work-stage]")).y).toBe(64);
+    // The travel is running (the stage is held by CSS before that, so its place says nothing).
+    await expect(page.locator("#work")).toHaveAttribute("data-current", "input2pdf");
     await page.locator('[data-window="tabdeep"]').getByRole("link", { name: /Open live site/ }).focus();
     await expect.poll(async () => (await rect(page, '[data-window="tabdeep"]')).right, { timeout: 10_000 }).toBe(1440 - 64);
     await expect(page.locator("#work")).toHaveAttribute("data-current", "tabdeep");
+  });
+
+  test("focus that was already in a window when the travel starts is brought to it too", async ({ page }) => {
+    // The choreography is set up when the page is idle. Hold that back, as a busy device does.
+    await page.addInitScript(() => {
+      window.requestIdleCallback = ((run: IdleRequestCallback) => window.setTimeout(() => run({ didTimeout: true, timeRemaining: () => 0 }), 2500)) as typeof window.requestIdleCallback;
+      window.cancelIdleCallback = (handle: number) => window.clearTimeout(handle);
+    });
+    await page.goto("/");
+    const start = await sectionTop(page, "work");
+    await scrollTo(page, start);
+    await page.locator('[data-window="tabdeep"]').getByRole("link", { name: /Open live site/ }).focus();
+    await expect(page.locator("#work")).not.toHaveAttribute("data-current", /.+/);
+
+    await expect(page.locator("#work")).toHaveAttribute("data-current", "tabdeep", { timeout: 15_000 });
+    await expect.poll(async () => (await rect(page, '[data-window="tabdeep"]')).right, { timeout: 10_000 }).toBe(1440 - 64);
+    await expect.poll(async () => (await rect(page, "[data-work-stage]")).y).toBe(64);
   });
 
   test("things arrive as the page reaches them, and stay", async ({ page }) => {
@@ -160,7 +179,15 @@ test.describe("375, motion on", () => {
     const first = await rect(page, '[data-window="input2pdf"]');
     const second = await rect(page, '[data-window="tabdeep"]');
     expect(second.y).toBeGreaterThan(first.bottom);
-    expect(second.x).toBe(first.x);
+    // Their place in the layout, not their box: a window that has not arrived yet is drawn slightly small.
+    const left = (id: string) =>
+      page.evaluate((name) => {
+        let x = 0;
+        for (let node = document.querySelector<HTMLElement>(`[data-window="${name}"]`); node; node = node.offsetParent as HTMLElement | null) x += node.offsetLeft;
+        return x;
+      }, id);
+    expect(await left("input2pdf")).toBe(16);
+    expect(await left("tabdeep")).toBe(16);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
   });
 

@@ -24,7 +24,9 @@ async function expectLanded(page: Page) {
   await expect(status(page)).toHaveText("landed", { timeout: 25_000 });
   await expect(overlay(page)).toHaveCount(0);
   await expect(page.locator("html")).not.toHaveAttribute("data-boot", /.+/);
-  await expect(page.locator("canvas")).toHaveCount(0);
+  // The stage is the page's one canvas: it stays, and goes back behind the page.
+  await expect(page.locator("canvas")).toHaveCount(1);
+  await expect.poll(() => page.locator("canvas").evaluate((element) => getComputedStyle(element).zIndex)).toBe("0");
 }
 
 test("is a noindex lab page with its title", async ({ page }) => {
@@ -36,7 +38,7 @@ test("is a noindex lab page with its title", async ({ page }) => {
 test.describe("full motion", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("plays on load, on one shared canvas, and lands", async ({ page }) => {
+  test("plays on load, on the stage (the one canvas), and lands", async ({ page }) => {
     await page.goto("/lab/cube");
     await expect(overlay(page)).toBeVisible();
     await expect(page.locator("canvas")).toHaveCount(1);

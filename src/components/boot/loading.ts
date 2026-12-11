@@ -7,9 +7,9 @@
 export interface Milestones {
   /** document.fonts.ready. */
   fonts: boolean;
-  /** The scene's chunk (three, R3F, drei) has loaded. */
+  /** The stage's renderer (three and R3F, in its worker) has loaded and has the cube's scene. */
   chunk: boolean;
-  /** The shared canvas is mounted and has drawn the boot's view. */
+  /** The stage has drawn the cube. */
   canvas: boolean;
   /** The cube's face texture is built. */
   texture: boolean;

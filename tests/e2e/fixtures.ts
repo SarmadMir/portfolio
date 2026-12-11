@@ -1,4 +1,4 @@
-import { expect, test as base } from "@playwright/test";
+import { expect, test as base, type BrowserContext } from "@playwright/test";
 
 export type { Locator, Page } from "@playwright/test";
 
@@ -12,17 +12,22 @@ export type { Locator, Page } from "@playwright/test";
 export const test = base.extend<{ seenBoot: void }>({
   seenBoot: [
     async ({ context }, use) => {
-      await context.addInitScript(() => {
-        try {
-          window.sessionStorage.setItem("boot", "seen");
-        } catch {
-          // Storage is blocked: the boot plays, as it would for the visitor.
-        }
-      });
+      await pastBoot(context);
       await use();
     },
     { auto: true },
   ],
 });
+
+/** The same for a context a test makes itself (browser.newContext), which the fixture cannot reach. */
+export async function pastBoot(context: BrowserContext): Promise<void> {
+  await context.addInitScript(() => {
+    try {
+      window.sessionStorage.setItem("boot", "seen");
+    } catch {
+      // Storage is blocked: the boot plays, as it would for the visitor.
+    }
+  });
+}
 
 export { expect };

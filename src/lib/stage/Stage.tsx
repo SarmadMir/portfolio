@@ -23,9 +23,7 @@ const started = new WeakSet<HTMLCanvasElement>();
  * same renderer is loaded here instead.
  */
 function start(canvas: HTMLCanvasElement) {
-  const reply = (message: FromStage) => {
-    if (message.type === "ready") stage.markReady();
-  };
+  const reply = (message: FromStage) => stage.hear(message);
 
   if (typeof Worker !== "undefined" && "transferControlToOffscreen" in canvas) {
     const worker = new Worker(new URL("./stage.worker.ts", import.meta.url), { type: "module" });
@@ -52,7 +50,8 @@ const pointer = { x: -9999, y: -9999, on: 0 };
  * The stage: the page's one canvas, fixed behind everything at z-field, and
  * the one WebGL context. It is an empty element until something asks to be
  * drawn; then the renderer starts, and from then on the page tells it where
- * the scroll and the pointer are whenever they change.
+ * the scroll and the pointer are whenever they change. While a boot runs the
+ * canvas is raised above the boot's veil (styles/boot.css sets --canvas-z).
  */
 export function Stage() {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -125,8 +124,9 @@ export function Stage() {
       ref={canvas}
       aria-hidden
       data-stage={status.ready ? "ready" : status.wanted ? "starting" : "idle"}
+      data-boot-canvas
       className="pointer-events-none fixed inset-0 size-full"
-      style={{ zIndex: "var(--z-field)" }}
+      style={{ zIndex: "var(--canvas-z, var(--z-field))" }}
     />
   );
 }

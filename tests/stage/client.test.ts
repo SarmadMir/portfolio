@@ -1,7 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 import { createStageClient } from "@/lib/stage/client";
 import { RESTING_FRAME } from "@/lib/stage/inputs";
-import type { ToStage } from "@/lib/stage/protocol";
+import { createRig } from "@/components/boot/rig";
+import type { BootFrame, ToStage } from "@/lib/stage/protocol";
+
+const tokens = { fastMs: 120, baseMs: 240, slowMs: 480, bootMs: 960, standard: (t: number) => t, spring: (t: number) => t };
+const frameOf = (seed: number): BootFrame => {
+  const rig = createRig({ seed, motion: "full", tokens, aspect: 1.6 });
+  return { cubies: rig.cubies, turn: rig.turn, pose: rig.pose };
+};
+const [first, second] = [frameOf(1), frameOf(2)];
+const palette = { ground: "#111111", stone: "#222222", seam: "#333333", groove: "#444444", hi: "#555555", sh: "#666666" };
 
 const colours = { far: "#111111", near: "#222222", live: "#333333" };
 const field = { count: 0, view: new Float32Array(0), depth: new Float32Array(0), anchor: new Float32Array(0), group: new Float32Array(0), seed: new Float32Array(0) };
@@ -55,9 +64,53 @@ describe("the stage's client (the page's side of the renderer)", () => {
     client.want();
     expect(heard).toHaveBeenCalledTimes(1);
     expect(client.snapshot()).not.toBe(before);
-    client.markReady();
-    client.markReady();
+    client.hear({ type: "ready" });
+    client.hear({ type: "ready" });
     expect(heard).toHaveBeenCalledTimes(2);
     expect(client.snapshot()).toEqual({ wanted: true, ready: true });
+  });
+
+  it("is wanted as soon as a boot is to be drawn, before there is a field", () => {
+    const client = createStageClient();
+    client.set({ boot: { palette } });
+    expect(client.snapshot().wanted).toBe(true);
+  });
+
+  it("replays the boot's latest cube to a renderer that connects during the boot, and passes later ones through", () => {
+    const client = createStageClient();
+    client.set({ boot: { palette } });
+    client.boot(first);
+    client.boot(second);
+
+    const sent: ToStage[] = [];
+    client.connect((message) => sent.push(message));
+    expect(sent).toEqual([
+      { type: "state", patch: { boot: { palette } } },
+      { type: "boot", frame: second },
+    ]);
+    client.boot(first);
+    expect(sent.at(-1)).toEqual({ type: "boot", frame: first });
+  });
+
+  it("does not replay a cube once its boot has ended", () => {
+    const client = createStageClient();
+    client.set({ boot: { palette } });
+    client.boot(first);
+    client.set({ boot: null });
+
+    const sent: ToStage[] = [];
+    client.connect((message) => sent.push(message));
+    expect(sent).toEqual([{ type: "state", patch: { boot: null } }]);
+  });
+
+  it("passes on what the renderer reports about the boot, until the listener leaves", () => {
+    const client = createStageClient();
+    const heard = vi.fn();
+    const stop = client.onBoot(heard);
+    client.hear({ type: "boot", milestone: "texture" });
+    expect(heard).toHaveBeenCalledWith("texture");
+    stop();
+    client.hear({ type: "boot", milestone: "canvas" });
+    expect(heard).toHaveBeenCalledTimes(1);
   });
 });

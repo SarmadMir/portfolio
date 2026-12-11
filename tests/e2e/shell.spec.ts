@@ -116,8 +116,9 @@ test.describe("1440, dark", () => {
     await expect(nav(page)).toHaveAttribute("data-state", "pill");
     await settled(page);
 
-    await nav(page).getByRole("button", { name: "Open navigation" }).click();
-    await page.mouse.move(700, 500);
+    // The chevron is for a finger: a mouse opens the bar by arriving, before it can click anything.
+    // So it is tapped here, with no pointer over the bar, and the bar stays open.
+    await nav(page).getByRole("button", { name: "Open navigation" }).dispatchEvent("click", { detail: 1 });
     await expect(nav(page)).toHaveAttribute("data-state", "bar");
     await expect(item(page, "About")).toHaveAttribute("aria-current", "location");
   });

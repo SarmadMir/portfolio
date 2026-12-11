@@ -74,25 +74,21 @@ test.describe("a first visit", () => {
       if (message.type() === "error") problems.push(message.text());
     });
     page.on("pageerror", (error) => problems.push(error.message));
-    const phases = new Set<string>();
+    // The shortest stage lasts a quarter of a second: each change of phase is recorded in the page, so none is missed.
+    await page.addInitScript(() => {
+      const phases: string[] = [];
+      (window as unknown as { __phases: string[] }).__phases = phases;
+      new MutationObserver(() => {
+        const phase = document.querySelector("[data-boot-overlay]")?.getAttribute("data-phase");
+        if (phase && phases.at(-1) !== phase) phases.push(phase);
+      }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-phase"] });
+    });
     await page.goto("/");
-    await expect
-      .poll(
-        async () => {
-          // One evaluate: a locator read would wait for an overlay that has already been removed.
-          const state = await page.evaluate(() => ({
-            phase: document.querySelector("[data-boot-overlay]")?.getAttribute("data-phase") ?? null,
-            boot: document.documentElement.getAttribute("data-boot"),
-          }));
-          if (state.phase) phases.add(state.phase);
-          return state.boot;
-        },
-        { timeout: 120_000, intervals: [50] },
-      )
-      .toBe("done");
+    await expect(html(page)).toHaveAttribute("data-boot", "done", { timeout: 120_000 });
     await expectLanded(page);
     // It went through the whole sequence, in order.
-    for (const phase of ["solving", "hold", "bend", "settle", "square", "pass"]) expect(phases, phase).toContain(phase);
+    const phases = await page.evaluate(() => (window as unknown as { __phases: string[] }).__phases);
+    expect(phases.slice(0, 6)).toEqual(["solving", "hold", "bend", "settle", "square", "pass"]);
     expect(problems).toEqual([]);
   });
 

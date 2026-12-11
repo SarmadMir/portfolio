@@ -1,4 +1,4 @@
-import type { StageFrame, StageState, ToStage } from "./protocol";
+import type { BootFrame, BootReport, FromStage, StageFrame, StageState, ToStage } from "./protocol";
 
 /**
  * The page's side of the stage. Anything may tell it what to draw at any time;
@@ -20,13 +20,18 @@ export interface StageClient {
   set(patch: Partial<StageState>): void;
   /** Where the page is right now. Cheap: call it as often as it changes. */
   frame(frame: StageFrame): void;
-  /** Start the renderer now, before there is anything to draw (the boot does). */
+  /** The boot's cube for this frame. */
+  boot(frame: BootFrame): void;
+  /** What the renderer reports while a boot runs. Returns how to stop listening. */
+  onBoot(listener: (report: BootReport) => void): () => void;
+  /** Start the renderer now, before there is anything to draw. */
   want(): void;
   /** For <Stage>: the renderer exists; everything told so far is replayed to it. */
   connect(sink: Sink): void;
   /** For <Stage>: a renderer that has been connected, to send it something outside state and frame. */
   send(message: ToStage): void;
-  markReady(): void;
+  /** For <Stage>: something the renderer said (its first frame is drawn, or a report about the boot). */
+  hear(message: FromStage): void;
   snapshot(): StageStatus;
   subscribe(listener: () => void): () => void;
 }
@@ -35,6 +40,8 @@ export function createStageClient(): StageClient {
   let sink: Sink | null = null;
   let told: Partial<StageState> = {};
   let lastFrame: StageFrame | null = null;
+  let lastBoot: BootFrame | null = null;
+  const bootListeners = new Set<(report: BootReport) => void>();
   let status: StageStatus = { wanted: false, ready: false };
   const listeners = new Set<() => void>();
 
@@ -48,12 +55,21 @@ export function createStageClient(): StageClient {
   return {
     set(patch) {
       told = { ...told, ...patch };
-      if (patch.field) change({ wanted: true });
+      if (patch.field || patch.boot) change({ wanted: true });
+      if (patch.boot === null) lastBoot = null;
       sink?.({ type: "state", patch });
     },
     frame(frame) {
       lastFrame = frame;
       sink?.({ type: "frame", frame });
+    },
+    boot(frame) {
+      lastBoot = frame;
+      sink?.({ type: "boot", frame });
+    },
+    onBoot(listener) {
+      bootListeners.add(listener);
+      return () => void bootListeners.delete(listener);
     },
     want() {
       change({ wanted: true });
@@ -62,12 +78,14 @@ export function createStageClient(): StageClient {
       sink = next;
       next({ type: "state", patch: told });
       if (lastFrame) next({ type: "frame", frame: lastFrame });
+      if (lastBoot) next({ type: "boot", frame: lastBoot });
     },
     send(message) {
       sink?.(message);
     },
-    markReady() {
-      change({ ready: true });
+    hear(message) {
+      if (message.type === "ready") change({ ready: true });
+      else for (const listener of bootListeners) listener(message.milestone);
     },
     snapshot: () => status,
     subscribe(listener) {

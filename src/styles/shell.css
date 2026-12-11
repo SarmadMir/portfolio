@@ -28,19 +28,6 @@
     var(--lens-drop);
 }
 
-/*
- * The bottom bar under 768px is a reading surface: page text passes under it
- * all the way down the page. The 72% frost-tint over a 14px blur leaves that
- * text legible through it (and a browser that cannot blur shows it sharp), so
- * here the slate is a step more opaque: surface at 96%. The pill and the bar
- * at the top keep the system's 72%. PENDING TOKEN: a frost-tint for the small bar.
- */
-@media (max-width: 767px) {
-  [data-taskbar] {
-    --frost-tint: color-mix(in srgb, var(--surface) 96%, transparent);
-  }
-}
-
 /* The theme switch: a cross-fade of the page at duration-base on ease-standard (route transitions, at duration-slow, will name their own). */
 [data-transition="theme"]::view-transition-group(root),
 [data-transition="theme"]::view-transition-old(root),

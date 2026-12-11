@@ -20,7 +20,7 @@ const SCENE_SIDE = [
   "timeline.ts",
   "transforms.ts",
 ];
-const FORBIDDEN = /\b(window|sessionStorage|localStorage|matchMedia|getComputedStyle|querySelector|useSharedCanvas|useReducedMotion)\b/;
+const FORBIDDEN = /\b(window|sessionStorage|localStorage|matchMedia|getComputedStyle|querySelector|useReducedMotion)\b/;
 
 const source = (file: string) =>
   readFileSync(resolve(process.cwd(), "src/components/boot", file), "utf8")

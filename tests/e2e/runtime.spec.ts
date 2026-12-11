@@ -68,14 +68,17 @@ test.describe("scroll runtime", () => {
 });
 
 test.describe("3D is lazy", () => {
-  test("/lab creates no canvas and downloads no three.js", async ({ page }) => {
+  test("/lab starts no renderer and downloads no three.js", async ({ page }) => {
     const scripts: Promise<string>[] = [];
     page.on("response", (response) => {
       if (/\.js(\?|$)/.test(response.url())) scripts.push(response.text().catch(() => ""));
     });
     await page.goto("/lab");
     await page.waitForLoadState("networkidle");
-    await expect(page.locator("canvas")).toHaveCount(0);
+    // The stage is an empty element until something asks to be drawn; nothing on /lab does.
+    await expect(page.locator("canvas")).toHaveCount(1);
+    await expect(page.locator("canvas")).toHaveAttribute("data-stage", "idle");
+    expect(page.workers()).toHaveLength(0);
     const bodies = await Promise.all(scripts);
     expect(bodies.length).toBeGreaterThan(0);
     expect(bodies.filter((body) => body.includes("WebGLRenderer"))).toHaveLength(0);

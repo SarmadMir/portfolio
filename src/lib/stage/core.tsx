@@ -1,0 +1,47 @@
+import { createRoot, extend, type ReconcilerRoot } from "@react-three/fiber";
+import * as THREE from "three";
+import { inputs } from "./inputs";
+import type { FromStage, StageSize, ToStage } from "./protocol";
+import { StageRoot } from "./StageRoot";
+
+/**
+ * The renderer: three and R3F, drawing into the page's one canvas. This module
+ * is the same whether it is loaded by the worker (stage.worker.ts, the normal
+ * case) or by the page (where a worker cannot hold a canvas). It is the only
+ * place a WebGL context is created.
+ */
+
+// createRoot does not register three's classes for JSX the way <Canvas> does.
+extend(THREE as unknown as Parameters<typeof extend>[0]);
+
+type Surface = OffscreenCanvas | HTMLCanvasElement;
+
+const GL = { antialias: true, alpha: true, powerPreference: "high-performance" } as const;
+
+let root: ReconcilerRoot<Surface> | null = null;
+
+const fit = ({ width, height, dpr }: StageSize) => ({ size: { width, height, top: 0, left: 0 }, dpr });
+
+export function handle(message: ToStage, reply: (message: FromStage) => void): void {
+  switch (message.type) {
+    case "init": {
+      if (root) return;
+      const created = createRoot<Surface>(message.canvas);
+      root = created;
+      // frameloop stays "demand": <Frames> in StageRoot decides when frames are drawn.
+      void created.configure({ ...fit(message), gl: GL, frameloop: "demand" }).then(() => {
+        created.render(<StageRoot onReady={() => reply({ type: "ready" })} />);
+      });
+      return;
+    }
+    case "resize":
+      void root?.configure(fit(message));
+      return;
+    case "state":
+      inputs.patch(message.patch);
+      return;
+    case "frame":
+      inputs.setFrame(message.frame);
+      return;
+  }
+}

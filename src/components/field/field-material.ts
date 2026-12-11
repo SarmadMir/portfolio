@@ -1,4 +1,5 @@
 import { ShaderMaterial, Vector2, Vector3 } from "three";
+import type { StageColours } from "@/lib/stage/protocol";
 import { GROUP } from "./formations";
 
 /**
@@ -24,10 +25,15 @@ uniform float uDpr;
 varying float vNear;
 varying float vLive;
 varying float vRadius;
+varying float vFade;
 
 void main() {
 	float depth = position.z;
 	vec2 p = position.xy;
+
+	// A seam is drawn only as the page nears it: gone at 0.6 of a screen away, whole within 0.25.
+	vFade = 1.0;
+	if ( abs( aGroup - ${GROUP.seam}.0 ) < 0.5 ) vFade = 1.0 - smoothstep( 0.25, 0.6, abs( aAnchor - uScroll ) / uViewport.y );
 
 	// Parallax: far particles follow the scroll at 0.55 of its rate, near ones at the full rate.
 	p.y += ( aAnchor - uScroll ) * mix( 0.55, 1.0, depth );
@@ -62,22 +68,18 @@ uniform float uDpr;
 varying float vNear;
 varying float vLive;
 varying float vRadius;
+varying float vFade;
 
 void main() {
 	// A disc of vRadius CSS pixels with a one-pixel soft edge.
 	float fromCentre = length( gl_PointCoord - 0.5 ) * ( vRadius * 2.0 + 2.0 );
-	float alpha = ( 1.0 - smoothstep( vRadius - 0.5, vRadius + 0.5, fromCentre ) ) * uReveal;
+	float alpha = ( 1.0 - smoothstep( vRadius - 0.5, vRadius + 0.5, fromCentre ) ) * uReveal * vFade;
 	if ( alpha <= 0.003 ) discard;
 	vec3 colour = mix( mix( uFar, uNear, vNear ), uLive, vLive );
 	gl_FragColor = vec4( colour, alpha );
 }
 `;
 
-export interface FieldColours {
-  far: string;
-  near: string;
-  live: string;
-}
 
 export interface FieldFrame {
   width: number;
@@ -123,7 +125,7 @@ export function createFieldMaterial() {
 
   return {
     material,
-    setColours(colours: FieldColours) {
+    setColours(colours: StageColours) {
       channels(colours.far, uniforms.uFar.value);
       channels(colours.near, uniforms.uNear.value);
       channels(colours.live, uniforms.uLive.value);

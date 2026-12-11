@@ -1,13 +1,9 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { useReducedMotion } from "@/lib/motion/useReducedMotion";
+import { stage } from "@/lib/stage/client";
 import { buildField, type FieldLayout, type Rect } from "./formations";
 import { fieldSignals, onFieldRelayout } from "./signals";
-
-// three, R3F and the scene arrive after the page has painted and gone quiet.
-const FieldScene = dynamic(() => import("./FieldScene"), { ssr: false });
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
@@ -49,8 +45,11 @@ function measure(): FieldLayout {
     return { anchor: clamp((previous.y + previous.h + next.y) / 2 - height / 2, 0, maxScroll) };
   });
 
+  // Lanes only where Work is a strip: stacked windows have nothing sideways to follow.
   const work = document.getElementById("work");
-  const lanes = work && width >= 768 ? { anchor: pin ? pin.start : clamp(pageBox(work).y, 0, maxScroll) } : undefined;
+  const track = work?.querySelector("[data-work-track]");
+  const strip = track ? getComputedStyle(track).flexDirection === "row" : false;
+  const lanes = work && strip ? { anchor: pin ? pin.start : clamp(pageBox(work).y, 0, maxScroll) } : undefined;
 
   return {
     width,
@@ -79,15 +78,20 @@ function readColours() {
 }
 const serverColours = () => "";
 
+const readReady = () => stage.snapshot().ready;
+const serverReady = () => false;
+
 /**
  * The field: the hero's object and the page's backdrop, fixed behind everything.
- * Nothing of it loads until the page is idle, so the name paints first. The
- * layout is measured from the page and measured again whenever the page
- * changes size, because every formation is placed against its section.
+ * This is its page side: it measures where each formation belongs, builds the
+ * particles as data, and hands them to the stage, which draws them (see
+ * FieldLayer). Nothing happens until the page is idle, so the name paints
+ * first. The layout is measured again whenever the page changes size, because
+ * every formation is placed against its section.
  */
 export function Field() {
-  const still = useReducedMotion();
   const colourKey = useSyncExternalStore(subscribeTheme, readColours, serverColours);
+  const ready = useSyncExternalStore(stage.subscribe, readReady, serverReady);
   const [layoutKey, setLayoutKey] = useState<string | null>(null);
   const [idle, setIdle] = useState(false);
 
@@ -105,7 +109,7 @@ export function Field() {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => setLayoutKey(JSON.stringify(measure())));
     };
-    // Fires once on observe, then whenever the page's size changes (fonts, the Work pin, a resize).
+    // Fires once on observe, then whenever the page's size changes (fonts, a resize).
     const observer = new ResizeObserver(remeasure);
     observer.observe(document.body);
     window.addEventListener("resize", remeasure, { passive: true });
@@ -119,11 +123,20 @@ export function Field() {
   }, [idle]);
 
   const data = useMemo(() => (layoutKey ? buildField(JSON.parse(layoutKey) as FieldLayout) : null), [layoutKey]);
-  const colours = useMemo(() => {
+
+  useEffect(() => {
+    if (data) stage.set({ field: data });
+  }, [data]);
+
+  useEffect(() => {
     const [far, near, live] = colourKey.split("|");
-    return far && near && live ? { far, near, live } : null;
+    if (far && near && live) stage.set({ colours: { far, near, live } });
   }, [colourKey]);
 
-  if (!data || !colours) return null;
-  return <FieldScene data={data} colours={colours} still={still} />;
+  // The boot counts the field's first frame as one of the things it waited for.
+  useEffect(() => {
+    fieldSignals.ready = ready;
+  }, [ready]);
+
+  return null;
 }

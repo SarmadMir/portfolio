@@ -20,9 +20,10 @@
  * INP < 200 ms                  total-blocking-time ≤ 200 ms. INP needs a real
  *                               interaction and cannot be measured on a page
  *                               load; TBT is its lab proxy.
- * Route JS < 250 KB gz          script transfer size ≤ 256 000 bytes. Lazy 3D
- *                               and game chunks are not requested on load, so
- *                               they stay out of the figure, as §9 says.
+ * Route JS < 250 KB gz          not here: tests/e2e/budget.spec.ts. §9 excludes
+ *                               lazy 3D and game chunks, and Lighthouse's script
+ *                               total cannot leave out the stage's worker
+ *                               (three.js), which the page's thread never loads.
  */
 const PORT = 3100;
 const median = { aggregationMethod: "median" };
@@ -42,7 +43,6 @@ module.exports = {
         "largest-contentful-paint": ["error", { maxNumericValue: 2500, ...median }],
         "cumulative-layout-shift": ["error", { maxNumericValue: 0.1, ...median }],
         "total-blocking-time": ["error", { maxNumericValue: 200, ...median }],
-        "resource-summary:script:size": ["error", { maxNumericValue: 250 * 1024, ...median }],
       },
     },
     upload: {

@@ -24,7 +24,7 @@ async function expectLanded(page: Page, width: number) {
   }
   await expect(page.locator("[data-hero]")).toHaveAttribute("aria-hidden", "false");
   await expect(page.locator("[data-cube-renderer]")).toHaveCount(0);
-  await expect(page.locator("canvas")).toHaveCount(0);
+  await expect(page.locator("canvas:not([data-stage])")).toHaveCount(0);
 }
 
 test("is a noindex lab page with its title", async ({ page }) => {
@@ -43,12 +43,12 @@ test.describe("full motion at 1440", () => {
     });
     await page.goto("/lab/cube");
     await expect(page.locator('[data-cube-renderer="webgl"]')).toHaveCount(1);
-    await expect(page.locator("canvas")).toHaveCount(1);
+    await expect(page.locator("canvas:not([data-stage])")).toHaveCount(1);
     await expect(page.locator("[data-phase]")).toHaveText("turn 0 of 12");
 
     await play(page);
     await expect(page.locator("[data-phase]")).toHaveText(/turn [1-9]/);
-    await expect(page.locator("canvas")).toHaveCount(1);
+    await expect(page.locator("canvas:not([data-stage])")).toHaveCount(1);
     await expectLanded(page, 1440);
 
     const line = info.find((text) => text.startsWith("[lab/cube]"));
@@ -79,7 +79,7 @@ test.describe("full motion at 1440", () => {
     await play(page);
     await page.waitForTimeout(1500);
     await expect(lab(page)).toHaveAttribute("data-stage", "landed");
-    await expect(page.locator("canvas")).toHaveCount(0);
+    await expect(page.locator("canvas:not([data-stage])")).toHaveCount(0);
     await expectLanded(page, 1440);
   });
 
@@ -107,7 +107,7 @@ test.describe("full motion at 1440", () => {
     await expect(lab(page)).toHaveAttribute("data-branch", "full webgl");
     await expect(lab(page)).toHaveAttribute("data-stage", "boot");
     await expect(page.locator("[data-phase]")).toHaveText("turn 0 of 12");
-    await expect(page.locator("canvas")).toHaveCount(1);
+    await expect(page.locator("canvas:not([data-stage])")).toHaveCount(1);
     await play(page);
     await expectLanded(page, 1440);
   });
@@ -139,7 +139,7 @@ test.describe("full motion at 1440", () => {
     await expectLanded(page, 1440);
     await page.getByRole("button", { name: "Replay" }).click();
     await expect(lab(page)).toHaveAttribute("data-stage", "boot");
-    await expect(page.locator("canvas")).toHaveCount(1);
+    await expect(page.locator("canvas:not([data-stage])")).toHaveCount(1);
     await expectLanded(page, 1440);
   });
 });
@@ -197,7 +197,7 @@ test.describe("mobile", () => {
     await expect(page.locator('[data-cube-renderer="css"] svg')).toHaveCount(9);
 
     await play(page);
-    await expect(page.locator("canvas")).toHaveCount(0);
+    await expect(page.locator("canvas:not([data-stage])")).toHaveCount(0);
     await expectLanded(page, 375);
 
     const bodies = await Promise.all(scripts);

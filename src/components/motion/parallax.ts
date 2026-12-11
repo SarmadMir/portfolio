@@ -4,12 +4,13 @@ import { gsap } from "@/lib/motion/gsap";
 const REACH = 120;
 
 /**
- * Depth by scroll, wide frame only. A slab marked data-parallax drifts against
- * the page as it crosses the viewport (negative: slower than the page, so it
- * sits deeper). The hero's words fall behind and dim as the page leaves them.
- * All of it is scrubbed: it moves only while the page does.
+ * Depth by scroll, where sections sit in two columns. A slab marked
+ * data-parallax drifts against the page as it crosses the viewport (negative:
+ * slower than the page, so it sits deeper) while the words beside it keep the
+ * page's pace. In one column a drifting slab would slide over its neighbours,
+ * so there it stays put. Scrubbed: it moves only while the page does.
  */
-export function parallax(): void {
+export function slabsDrift(): void {
   for (const element of gsap.utils.toArray<HTMLElement>("[data-parallax]")) {
     const depth = Number(element.dataset.parallax);
     if (!Number.isFinite(depth) || depth === 0) continue;
@@ -23,7 +24,10 @@ export function parallax(): void {
       },
     );
   }
+}
 
+/** The hero's words fall behind and dim as the page leaves them. Scrubbed too. */
+export function heroFalls(): void {
   const words = document.getElementById("hero-name")?.parentElement;
   const hero = document.getElementById("top");
   // The cue to scroll has done its job as soon as the page moves.

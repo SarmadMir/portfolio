@@ -90,14 +90,18 @@ test.describe("1440, full motion", () => {
     const bar = await box(nav(page));
     await page.mouse.move(700, 500);
 
+    // Watched frame by frame until the morph is over, however long the machine takes to get there:
+    // a jump shows no width between the bar's and the pill's, a morph shows several.
     const widths = page.evaluate(
       () =>
         new Promise<number[]>((resolve) => {
           const out: number[] = [];
+          const bar = document.querySelector("nav")!;
           const t0 = performance.now();
           const tick = () => {
-            out.push(Math.round(document.querySelector("nav")!.getBoundingClientRect().width));
-            if (performance.now() - t0 < 700) requestAnimationFrame(tick);
+            out.push(Math.round(bar.getBoundingClientRect().width));
+            const landed = bar.dataset.state === "pill" && !bar.hasAttribute("data-morphing");
+            if (!landed && performance.now() - t0 < 5000) requestAnimationFrame(tick);
             else resolve(out);
           };
           tick();
@@ -105,11 +109,12 @@ test.describe("1440, full motion", () => {
     );
     await scrollToSection(page, "about");
     const seen = await widths;
-    expect(new Set(seen).size).toBeGreaterThan(4);
 
     await expect(nav(page)).toHaveAttribute("data-state", "pill");
     await settled(page);
     const pill = await box(nav(page));
+    const between = new Set(seen.filter((width) => width > pill.w + 1 && width < bar.w - 1));
+    expect(between.size).toBeGreaterThanOrEqual(2);
     expect(pill.h).toBe(40);
     expect(pill.y).toBe(24);
     expect(Math.abs(pill.x + pill.w / 2 - 720)).toBeLessThanOrEqual(1);
@@ -153,9 +158,29 @@ test.describe("1440, full motion", () => {
     await page.mouse.move(700, 500);
     await expect(nav(page).locator("[data-dock-title]")).toHaveText("About");
     await settled(page);
+
+    // The leaving copy is there for a quarter of a second: every change to it is recorded in the page, so none is missed.
+    const leaving = page.evaluate(
+      () =>
+        new Promise<string[]>((resolve) => {
+          const out = document.querySelector("[data-dock] span[aria-hidden='true']")!;
+          const texts: string[] = [];
+          const done = () => {
+            observer.disconnect();
+            resolve(texts);
+          };
+          const observer = new MutationObserver(() => {
+            texts.push(out.textContent ?? "");
+            if (texts.length > 1 && texts.at(-1) === "") done();
+          });
+          observer.observe(out, { childList: true, subtree: true, characterData: true });
+          window.setTimeout(done, 5000);
+        }),
+    );
     await scrollToSection(page, "play");
-    await expect.poll(() => nav(page).locator("[data-dock] span[aria-hidden='true']").evaluate((el) => el.textContent ?? "")).toContain("About");
-    await expect.poll(() => nav(page).locator("[data-dock] span[aria-hidden='true']").evaluate((el) => el.textContent ?? "")).toBe("");
+    const texts = await leaving;
+    expect(texts.some((text) => text.includes("About")), `the leaving copy read: ${JSON.stringify(texts)}`).toBe(true);
+    expect(texts.at(-1)).toBe("");
     await expect(nav(page).locator("[data-dock-title]")).toHaveText("Play");
   });
 

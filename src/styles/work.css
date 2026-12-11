@@ -1,6 +1,18 @@
 /*
- * Work's travel, reserved in CSS.
+ * Work's strip, and its travel, reserved in CSS.
  *
+ * From 1024px the windows sit side by side. Each is as wide as the page allows
+ * after its two 64px margins and a 96px sliver that shows the next one (its
+ * 32px gutter and 64px of stone), up to 1040px. Under 1024px they stack.
+ */
+@media (min-width: 64rem) {
+  [data-section="work"] {
+    --work-window: min(calc(var(--spacing) * 260), calc(100vw - var(--spacing) * 56));
+    --work-room: min(calc(100vw - var(--spacing) * 32), calc(var(--spacing) * 328));
+  }
+}
+
+/*
  * With motion on, the stage holds still for as much scroll as the strip has to
  * travel. That stretch is part of the page's height from the first paint, and
  * the stage is held by position: sticky, so nothing moves when the script that
@@ -11,10 +23,8 @@
  *
  * Only where scripts run: without them the strip scrolls on its own.
  */
-@media (min-width: 48rem) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+@media (min-width: 64rem) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
   [data-section="work"] {
-    --work-window: min(calc(var(--spacing) * 260), calc(100vw - var(--spacing) * 100));
-    --work-room: min(calc(100vw - var(--spacing) * 32), calc(var(--spacing) * 328));
     --work-travel: max(
       0px,
       calc(var(--work-windows) * var(--work-window) + (var(--work-windows) - 1) * var(--spacing) * 8 - var(--work-room))

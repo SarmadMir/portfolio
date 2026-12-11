@@ -52,7 +52,7 @@ export function Play() {
         <article
           aria-labelledby="basketball-title"
           data-beat="basketball"
-          className="flex flex-col gap-6 md:grid md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:items-center md:gap-20"
+          className="flex flex-col gap-6 md:gap-8 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center lg:gap-20"
         >
           <Words game="basketball" />
           <GameWindow game="basketball">
@@ -63,12 +63,12 @@ export function Play() {
         <article
           aria-labelledby="chess-title"
           data-beat="chess"
-          className="flex flex-col gap-6 md:grid md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:items-center md:gap-20"
+          className="flex flex-col gap-6 md:gap-8 lg:grid lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-center lg:gap-20"
         >
-          <div className="md:order-2">
+          <div className="lg:order-2">
             <Words game="chess" />
           </div>
-          <div className="mx-auto w-full max-w-140 md:order-1">
+          <div className="mx-auto w-full max-w-140 md:mx-0 lg:order-1 lg:mx-auto">
             <GameWindow game="chess">
               <GameSlot game="chess" field="lattice" />
             </GameWindow>

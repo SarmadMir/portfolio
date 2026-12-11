@@ -29,6 +29,7 @@ export default function Home() {
   return (
     <main id="main" className="flex flex-1 flex-col gap-24 pb-26 md:pb-24">
       <Hero />
+      {/* No Suspense around these: a boundary makes the server send the section hidden and swap it in by script, and the page must read whole without one. */}
       <About />
       <Work />
       <Play />

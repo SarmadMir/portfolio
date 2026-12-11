@@ -33,21 +33,21 @@ const BAND_TONES = ["fill-surface-2", "fill-line", "fill-surface-2", "fill-groun
 
 /**
  * About: the render and the signature (one portrait: the signature signs the
- * render), with Now and Listening as its text. Static states: the render's
+ * render), with Now and Listening as its text. One column until 1024px, two from there. Static states: the render's
  * frame around its placeholder, the signature drawn, the clip's poster frame,
  * the Listening strip at rest.
  */
 export function About() {
   return (
     <Section id="about" title="About">
-      <div className="mt-6 flex flex-col gap-8 md:mt-12 md:grid md:grid-cols-[minmax(0,720fr)_minmax(0,512fr)] md:items-start md:gap-20">
+      <div className="mt-6 flex flex-col gap-8 md:mt-12 md:gap-12 lg:grid lg:grid-cols-[minmax(0,720fr)_minmax(0,512fr)] lg:items-start lg:gap-20">
         <div
           role="img"
           aria-label="Placeholder for the 3D self-render"
           data-render
           data-reveal="open"
           data-parallax="-0.3"
-          className="stone relative aspect-343/320 overflow-hidden rounded-lg shadow-stone md:aspect-18/19"
+          className="stone relative aspect-343/320 overflow-hidden rounded-lg shadow-stone md:aspect-3/2 lg:aspect-18/19"
         >
           <svg aria-hidden viewBox="0 0 720 760" preserveAspectRatio="xMidYMid meet" className="absolute inset-0 size-full">
             {frameBands().map((band) => (
@@ -68,7 +68,7 @@ export function About() {
           </p>
 
           <div className="flex flex-col gap-2">
-            <svg role="img" aria-label="Placeholder signature" data-signature viewBox="0 0 320 110" className="block h-auto w-70 md:w-80">
+            <svg role="img" aria-label="Placeholder signature" data-signature viewBox="0 0 320 110" className="block h-auto w-70 max-w-full md:w-80">
               <path d={SIGNATURE_STAND_IN} pathLength={1} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
             </svg>
             <p className="type-small">
@@ -99,7 +99,7 @@ export function About() {
         </div>
       </div>
 
-      <div className="mt-8 flex flex-col gap-8 md:mt-20 md:grid md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:items-start md:gap-20">
+      <div className="mt-8 flex flex-col gap-8 md:mt-20 md:gap-12 lg:grid lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start lg:gap-20">
         <figure data-reveal className="flex flex-col gap-4">
           <div data-clip className="stone relative aspect-video overflow-hidden rounded-md [--stone:var(--surface-2)]">
             <p className="type-small absolute inset-x-4 top-0 bottom-14 flex items-center justify-center text-center">

@@ -2,7 +2,8 @@
  * The 375 frame. The system is drawn at two frames, 1440 and 375. Where it
  * names a different value for the small one, the token variable is overridden
  * here, so every utility that reads it follows. 768px is the line between the
- * frames (the top bar becomes the bottom bar; Work stacks).
+ * frames (the top bar becomes the bottom bar). Sections stay in one column up
+ * to 1024px; from there they are composed in two, and Work is a strip.
  */
 @media (max-width: 767px) {
   :root {

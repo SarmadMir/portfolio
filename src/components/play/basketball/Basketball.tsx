@@ -293,13 +293,14 @@ export default function Basketball({ started, onLive }: GameProps) {
 
   return (
     <div>
+      {/* The finger belongs to the page until the game is played: only then does the stage keep it (touch-none). */}
       <div ref={stageRef} className={`stone relative aspect-4/5 w-full overflow-hidden rounded-md ring-line [--stone:var(--surface-2)] md:aspect-video ${started ? "touch-none" : ""}`}>
         <canvas
           ref={canvasRef}
           role="application"
           aria-label={ARIA_LABEL}
           tabIndex={started ? 0 : undefined}
-          className="absolute inset-0 size-full touch-none focus-visible:-outline-offset-2"
+          className="absolute inset-0 size-full focus-visible:-outline-offset-2"
         />
       </div>
       <div className="mt-3 flex items-center justify-between gap-4">

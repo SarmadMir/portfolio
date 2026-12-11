@@ -361,3 +361,26 @@ test.describe("375, reduced motion: no story", () => {
     expect(await page.locator('[data-beat="chess"] [data-story-rail]').evaluate((el) => getComputedStyle(el.parentElement!).display)).toBe("none");
   });
 });
+
+test.describe("375, a finger, motion on: the page scrolls past the games until one is played", () => {
+  test.use({ viewport: { width: 375, height: 812 }, colorScheme: "dark", reducedMotion: "no-preference", hasTouch: true, isMobile: true });
+
+  test("a swipe that starts on the basketball game scrolls the page while its story runs; once played, the game takes the finger", async ({ page, context }) => {
+    await page.goto("/");
+    await expect(page.locator('[data-beat="basketball"]')).toHaveAttribute("data-story", "on", { timeout: 15_000 });
+    await toStory(page, "basketball", 0.4);
+    await expect(page.locator('[data-game="basketball"] canvas')).toHaveAttribute("data-demo", /.+/, { timeout: 10_000 });
+    const centre = await page.locator('[data-game="basketball"] canvas').evaluate((canvas) => {
+      const rect = canvas.getBoundingClientRect();
+      return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) };
+    });
+    const before = await page.evaluate(() => window.scrollY);
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Input.synthesizeScrollGesture", { x: centre.x, y: centre.y, yDistance: -300, gestureSourceType: "touch", speed: 800 });
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before + 100);
+
+    await startControl(page, "basketball").click();
+    const stage = page.locator('[data-game="basketball"] canvas').locator("..");
+    await expect.poll(() => stage.evaluate((element) => getComputedStyle(element).touchAction)).toBe("none");
+  });
+});

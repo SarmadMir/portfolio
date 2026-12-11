@@ -20,6 +20,8 @@ import { createRateLimiter } from "@/lib/rate-limit";
 
 const limiter = createRateLimiter({ limit: 5, windowMs: 10 * 60 * 1000 });
 const PROVIDER_TIMEOUT_MS = 8000;
+/** A message is a few hundred characters; nothing this form sends comes near 16 KB. */
+const MAX_BODY_BYTES = 16 * 1024;
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");
 const fail = (status: number, error: string, headers?: HeadersInit) => Response.json({ ok: false, error }, { status, headers });
@@ -71,13 +73,19 @@ export async function POST(request: Request) {
   if (!asForm && !type.startsWith("application/json")) return fail(415, "unsupported");
   const reply = asForm ? page : json;
 
+  // Size before anything is read: the declared length first, then the text itself (a missing or false
+  // content-length must not let a large body through). The text is measured in bytes, not characters.
+  if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) return fail(413, "too-large");
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).length > MAX_BODY_BYTES) return fail(413, "too-large");
+
   let body: Record<string, unknown>;
   if (asForm) {
-    body = Object.fromEntries(new URLSearchParams(await request.text()));
+    body = Object.fromEntries(new URLSearchParams(raw));
   } else {
     let parsed: unknown;
     try {
-      parsed = await request.json();
+      parsed = JSON.parse(raw);
     } catch {
       return fail(400, "invalid");
     }

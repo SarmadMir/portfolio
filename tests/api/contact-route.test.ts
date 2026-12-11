@@ -238,3 +238,37 @@ describe("POST /api/contact, a form post (no script)", () => {
     }
   });
 });
+
+describe("POST /api/contact, body size", () => {
+  const big = "x".repeat(17 * 1024);
+
+  it("answers 413 before parsing when content-length is over 16 KB", async () => {
+    for (const type of ["application/json", "application/x-www-form-urlencoded"]) {
+      const request = post(good, { type });
+      request.headers.set("content-length", String(20 * 1024 * 1024));
+      const json = vi.spyOn(request, "json");
+      const read = vi.spyOn(request, "text");
+      expect((await POST(request)).status, type).toBe(413);
+      expect(json).not.toHaveBeenCalled();
+      expect(read).not.toHaveBeenCalled();
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("answers 413 when the text is over 16 KB although content-length is missing", async () => {
+    for (const [type, raw] of [
+      ["application/json", JSON.stringify({ ...good, message: big })],
+      ["application/x-www-form-urlencoded", new URLSearchParams({ ...good, message: big }).toString()],
+    ]) {
+      const request = post(null, { type, raw });
+      request.headers.delete("content-length");
+      expect((await POST(request)).status, type).toBe(413);
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("still takes a body just under the limit", async () => {
+    const response = await POST(post({ ...good, padding: "y".repeat(8 * 1024) }));
+    expect(response.status).toBe(200);
+  });
+});

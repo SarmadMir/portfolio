@@ -1,0 +1,43 @@
+/*
+ * The boot (src/components/boot). Its state is data-boot on <html>:
+ *   (absent)  a first visit: the veil covers the page, in the server's HTML
+ *   running   the cube is on screen: the shared canvas is raised above the veil
+ *   fading    reduced motion's cross-fade: veil, canvas and overlay fade together
+ *   done      the page is showing; set before first paint when the session has seen the boot
+ */
+
+/* While the boot runs, the shared canvas sits at z-boot, above the veil (z-scrim); the overlay is above it. */
+html[data-boot="running"],
+html[data-boot="fading"] {
+  --canvas-z: var(--z-boot);
+}
+
+/* The veil. With a long enough wait (the script never ran) it lets go by itself. */
+[data-boot-veil="site"] {
+  animation: boot-veil-release 0s linear 30s forwards;
+}
+@keyframes boot-veil-release {
+  to {
+    visibility: hidden;
+  }
+}
+html[data-boot="done"] [data-boot-veil] {
+  display: none;
+}
+
+/* The lab's veil exists only while its boot runs. */
+[data-boot-veil="lab"] {
+  display: none;
+}
+html[data-boot="running"] [data-boot-veil="lab"],
+html[data-boot="fading"] [data-boot-veil="lab"] {
+  display: block;
+}
+
+/* Reduced motion: the one cross-fade, duration-slow on ease-standard. */
+html[data-boot="fading"] [data-boot-veil],
+html[data-boot="fading"] [data-boot-overlay],
+html[data-boot="fading"] [data-boot-canvas] {
+  opacity: 0;
+  transition: opacity var(--duration-slow) var(--ease-standard);
+}

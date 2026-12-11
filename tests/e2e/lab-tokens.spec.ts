@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import tokens from "../../src/styles/tokens.json";
 
 const colours = tokens.color.tokens.map((token) => token.name);

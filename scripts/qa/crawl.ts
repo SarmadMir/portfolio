@@ -597,6 +597,8 @@ async function main() {
       // tsx/esbuild (keepNames) wraps named inner functions in `__name(...)`; the
       // page has no such helper when Playwright evaluates them → define a no-op.
       await ctx.addInitScript({ content: "globalThis.__name = globalThis.__name || ((f) => f);" });
+      // The home's boot plays once per session: mark it seen so every check sees the page, not the cube.
+      await ctx.addInitScript({ content: 'try { sessionStorage.setItem("boot", "seen"); } catch (e) {}' });
       // Pages discovered while crawling this viewport are appended and crawled in the same pass.
       const seen = new Set<string>();
       let i = 0;

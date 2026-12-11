@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 /** Records every value data-theme takes on <html>, starting before the document parses. */
 async function recordThemes(page: Page): Promise<() => Promise<string[]>> {

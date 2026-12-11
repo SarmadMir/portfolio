@@ -13,7 +13,8 @@ import type { RenderMode } from "./host-state";
 const style: CSSProperties = {
   position: "fixed",
   inset: 0,
-  zIndex: "var(--z-field)",
+  // The boot raises the canvas above its veil by setting --canvas-z on <html> (globals.css).
+  zIndex: "var(--canvas-z, var(--z-field))",
   pointerEvents: "none",
 };
 const dpr: [min: number, max: number] = [1, 2];
@@ -56,6 +57,7 @@ export default function SharedCanvas({ mode }: { mode: RenderMode }) {
   return (
     <Canvas
       aria-hidden
+      data-boot-canvas
       style={style}
       // The canvas ignores the pointer; scenes receive events through the page.
       eventSource={document.body}

@@ -16,7 +16,7 @@ export const fieldSignals: {
   reveal: 1,
   /** The stretch of scroll for which the Work stage is pinned. The field stands still through it. */
   pin: undefined,
-  /** True once the field's buffers exist and it can draw. */
+  /** True once the field's buffers exist and it can draw. The boot counts it as the last of its loading. */
   ready: false,
 };
 

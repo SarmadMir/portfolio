@@ -1,4 +1,5 @@
 import { siteMetadata } from "@/config/metadata";
+import { bootInitScript } from "@/components/boot/session";
 import { themeInitScript } from "@/lib/theme/theme";
 import { fontVariables } from "@/styles/fonts";
 import "./globals.css";
@@ -12,6 +13,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${fontVariables} antialiased`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        {/* Once per session: marks <html> before first paint when the boot has been seen (the same mechanism as the theme). */}
+        <script dangerouslySetInnerHTML={{ __html: bootInitScript }} />
+        {/* Without JavaScript the boot cannot run, so its veil must not cover the page. */}
+        <noscript>
+          <style>{"[data-boot-veil]{display:none}"}</style>
+        </noscript>
       </head>
       <body>
         <Providers>

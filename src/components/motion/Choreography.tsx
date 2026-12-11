@@ -6,6 +6,7 @@ import { useLenis } from "@/lib/motion/SmoothScroll";
 import { motion } from "@/lib/motion/tokens";
 import { heroFalls, slabsDrift } from "./parallax";
 import { reveals } from "./reveals";
+import { story } from "./story";
 import { tilt } from "./tilt";
 import { workTravel } from "./work-travel";
 
@@ -65,7 +66,10 @@ export function Choreography() {
   useGSAP(
     () => {
       if (!arrives) return;
-      gsap.matchMedia().add(MOVES, () => reveals());
+      const media = gsap.matchMedia();
+      media.add(MOVES, () => reveals());
+      // Play's beats are told by the scroll at every width: the games' title screens play them.
+      media.add(MOVES, () => story());
     },
     { dependencies: [arrives] },
   );

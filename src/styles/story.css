@@ -1,0 +1,28 @@
+/*
+ * Play's beats, while their story runs (components/motion/story.ts sets
+ * data-story="on" and data-step on the beat). Without it, under reduced
+ * motion or with no script, the start control is simply there and no rail is
+ * drawn.
+ */
+
+/* The start control waits for the visitor's turn. Focus brings it at once: the keyboard is never shown nothing. */
+[data-beat] [data-game-start] {
+  transition: opacity var(--duration-base) var(--ease-standard);
+}
+[data-beat][data-story="on"]:not([data-step="2"]) [data-game-start]:not(:focus-within) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The hairline beside the words, filled by the story's progress (scale is written per frame). */
+@media (min-width: 1024px) {
+  [data-beat][data-story="on"] [data-story-track] {
+    display: block;
+  }
+}
+
+@media print {
+  [data-beat] [data-game-start] {
+    opacity: 1;
+  }
+}

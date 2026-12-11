@@ -83,7 +83,7 @@ export function GameSlot({ game, field }: { game: Game; field: string }) {
       <div aria-hidden data-field={field} className={`pointer-events-none absolute inset-x-0 top-0 ${STAGE[game]}`} />
       {near ? <Loaded started={started} onLive={onLive} /> : <Frame game={game} />}
       {live ? null : (
-        <div className={`absolute inset-x-0 top-0 flex flex-col items-center justify-center gap-3 p-4 text-center ${STAGE[game]}`}>
+        <div data-game-start className={`absolute inset-x-0 top-0 flex flex-col items-center justify-center gap-3 p-4 text-center ${STAGE[game]}`}>
           <button
             type="button"
             aria-label={copy.label}

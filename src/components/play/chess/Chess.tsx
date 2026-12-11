@@ -4,8 +4,10 @@ import { Chess as Rules } from "chess.js";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useReducedMotion } from "@/lib/motion/useReducedMotion";
 import type { GameProps } from "../GameSlot";
+import { followStory } from "../story";
 import { describeMove } from "./announce";
-import { applyMove, focusReducer, indexOfSquare, SIZE, squareName, startPosition } from "./board";
+import { applyMove, focusReducer, indexOfSquare, SIZE, squareName, startPosition, type PiecePlace } from "./board";
+import { demoIndex, demoPositions } from "./demo";
 import { chooseMove } from "./opponent";
 import { Piece, pieceName } from "./pieces";
 
@@ -25,6 +27,17 @@ export default function Chess({ started, onLive }: GameProps) {
   const [notice, setNotice] = useState<string | null>(null);
   const [focus, setFocus] = useState(() => indexOfSquare("e2"));
   const squares = useRef<(HTMLButtonElement | null)[]>([]);
+  const boardRef = useRef<HTMLDivElement>(null);
+  /** Which of the demo's positions the beat's story shows, while the game has not started; null with no story. */
+  const [demo, setDemo] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (started) return;
+    return followStory(boardRef.current, (progress) => setDemo(progress === null ? null : demoIndex(progress)));
+  }, [started]);
+
+  // The title screen plays the story; once started, the board is the visitor's game.
+  const shown = !started && demo !== null ? demoPositions()[demo] : position;
 
   const game = useMemo(() => new Rules(position.fen), [position.fen]);
   const over = game.isGameOver();
@@ -32,10 +45,10 @@ export default function Chess({ started, onLive }: GameProps) {
   const yourTurn = started && !over && game.turn() === "w";
 
   const byIndex = useMemo(() => {
-    const map = new Map<number, (typeof position.pieces)[number]>();
-    for (const piece of position.pieces) map.set(indexOfSquare(piece.square), piece);
+    const map = new Map<number, PiecePlace>();
+    for (const piece of shown.pieces) map.set(indexOfSquare(piece.square), piece);
     return map;
-  }, [position]);
+  }, [shown]);
 
   const targets = useMemo(() => {
     const found = new Set<number>();
@@ -127,12 +140,12 @@ export default function Chess({ started, onLive }: GameProps) {
 
   return (
     <div className="w-full">
-      <div className="relative aspect-square w-full overflow-hidden rounded-md ring-line">
+      <div ref={boardRef} className="relative aspect-square w-full overflow-hidden rounded-md ring-line">
         <div role="group" aria-label="Chess board" onKeyDown={onKeyDown} className="grid size-full grid-cols-8">
           {Array.from({ length: SIZE * SIZE }, (_, index) => {
             const dark = (Math.floor(index / SIZE) + (index % SIZE)) % 2 === 1;
             const name = squareName(index);
-            const isLast = position.last?.from === name || position.last?.to === name;
+            const isLast = shown.last?.from === name || shown.last?.to === name;
             const ring =
               index === selected
                 ? "shadow-[inset_0_0_0_2px_var(--accent-text)]"
@@ -167,11 +180,13 @@ export default function Chess({ started, onLive }: GameProps) {
         </div>
 
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-          {position.pieces.map((piece) => {
+          {shown.pieces.map((piece) => {
             const index = indexOfSquare(piece.square);
             return (
               <div
                 key={piece.id}
+                data-piece={piece.id}
+                data-square={piece.square}
                 className={`absolute left-0 top-0 p-1 ${reduced ? "" : "transition-transform t-base ease-standard"}`}
                 style={{
                   width: "12.5%",

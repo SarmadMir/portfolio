@@ -76,7 +76,7 @@ for (const [label, viewport] of [
       const board = beat.getByRole("group", { name: "Chess board" });
       await expect(beat.getByText("Press Play to start")).toBeVisible();
       await beat.getByRole("button", { name: "Play chess" }).click();
-      await expect(beat.getByText("Your move")).toBeVisible();
+      await expect(beat.locator('[aria-live="polite"]')).toHaveText("Your move.");
 
       await board.getByRole("button", { name: "e2, white pawn" }).click();
       await expect(board.getByRole("button", { name: "e4, empty, legal move" })).toBeVisible();
@@ -84,7 +84,7 @@ for (const [label, viewport] of [
       await expect(board.getByRole("button", { name: /^e4, white pawn/ })).toBeVisible();
 
       // Black replies: sixteen black pieces, and no longer all on their first squares.
-      await expect(beat.getByText("Your move")).toBeVisible({ timeout: 10_000 });
+      await expect(beat.locator('[aria-live="polite"]')).toHaveText(/Your move\.$/, { timeout: 10_000 });
       const home = await board.getByRole("button", { name: /^[a-h][78], black / }).count();
       expect(home).toBe(15);
 
@@ -93,7 +93,7 @@ for (const [label, viewport] of [
       await expect(board.getByRole("button", { name: /^[a-h][78], black / })).toHaveCount(16);
     });
 
-    test("tabbing from the top reaches Play basketball, then Play chess, with no scroll first, and the chunk waits for focus", async ({ page }) => {
+    test("tabbing from the top reaches Play basketball, then Play chess, with no scroll first, and nothing is fetched while the games are far", async ({ page }) => {
       await page.goto("/");
       await page.waitForLoadState("networkidle");
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
@@ -106,8 +106,10 @@ for (const [label, viewport] of [
         await page.keyboard.press("Tab");
         const name = await page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? "");
         if (name === "Play basketball" || name === "Play chess") names.push(name);
-        if (names.length === 0) {
-          // Nothing of either game has been fetched while Tab is still on its way.
+        // Nothing of either game is fetched while Tab is still on its way and the beat is far
+        // (GameSlot's NEAR: 600px past the viewport). Once focus scrolls the page near, it may load.
+        const far = await page.evaluate(() => document.querySelector('[data-game="basketball"]')!.getBoundingClientRect().top > window.innerHeight + 600);
+        if (names.length === 0 && far) {
           expect(await page.locator("[data-game] canvas, [data-game] [role=group]").count()).toBe(0);
         }
       }
@@ -189,7 +191,7 @@ for (const [label, viewport] of [
       await board.getByRole("button", { name: "e2, white pawn" }).click();
       await expect(live).toHaveText("Your move.");
       await board.getByRole("button", { name: "e4, empty, legal move" }).click();
-      await expect(live).toHaveText(/^Black played (pawn|knight|bishop|queen|rook|king) (to|takes \w+ on) [a-h][1-8]\. Your move\.$/, { timeout: 10_000 });
+      await expect(live).toHaveText(/^Black(?: played (?:pawn|knight|bishop|queen|rook|king) to|'s (?:pawn|knight|bishop|queen|rook|king) took the \w+ on) [a-h][1-8]\. Your move\.$/, { timeout: 10_000 });
     });
 
     test("chess from the keyboard: arrows move the cursor, Enter picks and places", async ({ page }) => {
@@ -208,3 +210,116 @@ for (const [label, viewport] of [
     });
   });
 }
+
+/**
+ * The story, motion on: as a game's window comes into view its title screen
+ * plays the beat (the free throw's shot, the board's opening), scrubbed by the
+ * scroll, and the start control appears for the visitor's turn.
+ */
+
+/** Scrolls to a point of a beat's story, from where the page says it starts and ends (story.ts publishes both). */
+async function toStory(page: Page, game: string, progress: number) {
+  const beat = page.locator(`[data-beat="${game}"]`);
+  await expect(beat).toHaveAttribute("data-story-end", /\d+/, { timeout: 15_000 });
+  await beat.evaluate((element, p) => {
+    const start = Number(element.dataset.storyStart);
+    const end = Number(element.dataset.storyEnd);
+    window.scrollTo(0, Math.round(start + (end - start) * p));
+  }, progress);
+}
+
+const startControl = (page: Page, game: string) => page.getByRole("button", { name: `Play ${game}` });
+const square = (page: Page, id: string) => page.locator(`[data-piece="${id}"]`).getAttribute("data-square");
+
+for (const [label, viewport] of [
+  ["1440", { width: 1440, height: 900 }],
+  ["375", { width: 375, height: 812 }],
+] as const) {
+  test.describe(`${label}, motion on: the story`, () => {
+    test.use({ viewport, colorScheme: "dark", reducedMotion: "no-preference" });
+
+    test("basketball: the shot plays as the page reaches it, the turn is the visitor's, and scrolling back rewinds it", async ({ page }) => {
+      await page.goto("/");
+      const beat = page.locator('[data-beat="basketball"]');
+      await expect(beat).toHaveAttribute("data-story", "on", { timeout: 15_000 });
+      const canvas = page.locator('[data-game="basketball"] canvas');
+
+      await toStory(page, "basketball", 0.15);
+      await expect(canvas).toHaveAttribute("data-demo", "aim", { timeout: 10_000 });
+      await expect(beat).toHaveAttribute("data-step", "0");
+      await expect.poll(() => startControl(page, "basketball").evaluate((el) => getComputedStyle(el.closest("[data-game-start]")!).opacity)).toBe("0");
+
+      await toStory(page, "basketball", 0.6);
+      await expect(canvas).toHaveAttribute("data-demo", "shot");
+      await expect(beat).toHaveAttribute("data-step", "1");
+
+      await toStory(page, "basketball", 1);
+      await expect(canvas).toHaveAttribute("data-demo", "turn");
+      await expect(beat).toHaveAttribute("data-step", "2");
+      await expect.poll(() => startControl(page, "basketball").evaluate((el) => getComputedStyle(el.closest("[data-game-start]")!).opacity)).toBe("1");
+
+      await toStory(page, "basketball", 0.15);
+      await expect(canvas).toHaveAttribute("data-demo", "aim");
+    });
+
+    test("chess: the opening plays a move at a time, and Play sends every piece home", async ({ page }) => {
+      await page.goto("/");
+      await expect(page.locator('[data-beat="chess"]')).toHaveAttribute("data-story", "on", { timeout: 15_000 });
+
+      await toStory(page, "chess", 0.1);
+      await expect.poll(() => square(page, "wp-e2"), { timeout: 10_000 }).toBe("e2");
+
+      await toStory(page, "chess", 1);
+      await expect.poll(() => square(page, "wp-e2")).toBe("e4");
+      expect(await square(page, "wn-g1")).toBe("f3");
+      expect(await square(page, "wb-f1")).toBe("c4");
+      expect(await square(page, "bb-f8")).toBe("c5");
+
+      await startControl(page, "chess").click();
+      await expect.poll(() => square(page, "wp-e2")).toBe("e2");
+      expect(await square(page, "bb-f8")).toBe("f8");
+      // A started game is the visitor's: the story no longer moves it.
+      await toStory(page, "chess", 0.6);
+      await page.waitForTimeout(300);
+      expect(await square(page, "wp-e2")).toBe("e2");
+    });
+
+    test("the start control is reachable mid-story: it shows when focused", async ({ page }) => {
+      await page.goto("/");
+      await expect(page.locator('[data-beat="basketball"]')).toHaveAttribute("data-story", "on", { timeout: 15_000 });
+      await toStory(page, "basketball", 0.1);
+      const control = startControl(page, "basketball");
+      await control.focus();
+      await expect.poll(() => control.evaluate((el) => getComputedStyle(el.closest("[data-game-start]")!).opacity)).toBe("1");
+    });
+  });
+}
+
+test.describe("1440, motion on: the story's playhead", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, colorScheme: "dark", reducedMotion: "no-preference" });
+
+  test("a rail beside the words fills with the story", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator('[data-beat="chess"]')).toHaveAttribute("data-story", "on", { timeout: 15_000 });
+    const rail = page.locator('[data-beat="chess"] [data-story-rail]');
+    await toStory(page, "chess", 0.5);
+    await expect.poll(() => rail.evaluate((el) => getComputedStyle(el).scale)).toMatch(/^1 0\.4|^1 0\.5/);
+    await toStory(page, "chess", 1);
+    await expect.poll(() => rail.evaluate((el) => getComputedStyle(el).scale)).toBe("1");
+    expect(await rail.evaluate((el) => getComputedStyle(el.parentElement!).display)).not.toBe("none");
+  });
+});
+
+test.describe("375, reduced motion: no story", () => {
+  test.use({ viewport: { width: 375, height: 812 }, colorScheme: "dark", reducedMotion: "reduce" });
+
+  test("the title screens are still: the start position and the start control, wherever the page is", async ({ page }) => {
+    await page.goto("/");
+    await page.locator('[data-game="chess"]').scrollIntoViewIfNeeded();
+    await expect(page.locator('[data-game="chess"]')).toHaveAttribute("data-loaded", "true");
+    await expect.poll(() => square(page, "wp-e2"), { timeout: 10_000 }).toBe("e2");
+    await expect(page.locator('[data-beat="chess"]')).not.toHaveAttribute("data-story", /.*/);
+    expect(await startControl(page, "chess").evaluate((el) => getComputedStyle(el.closest("[data-game-start]")!).opacity)).toBe("1");
+    expect(await page.locator('[data-beat="chess"] [data-story-rail]').evaluate((el) => getComputedStyle(el.parentElement!).display)).toBe("none");
+  });
+});

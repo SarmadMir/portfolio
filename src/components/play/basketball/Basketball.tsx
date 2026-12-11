@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "@/lib/motion/useReducedMotion";
 import type { GameProps } from "../GameSlot";
-import { drawScene, makeView, toWorld, type Palette, type Scene } from "./draw";
+import { followStory } from "../story";
+import { demoMoment, demoScene } from "./demo";
+import { drawScene, FLASH_MS, makeView, netSwing, PREVIEW_POINTS, PREVIEW_STEP, toWorld, type Palette, type Scene } from "./draw";
 import {
   MIN_SPEED,
   START,
@@ -17,9 +19,6 @@ import {
   type Aim,
 } from "./physics";
 
-const FLASH_MS = 480;
-const PREVIEW_POINTS = 14;
-const PREVIEW_STEP = 0.07;
 const ANGLE_STEP = 2;
 const POWER_STEP = 0.04;
 const MIN_POWER = 0.2;
@@ -40,11 +39,6 @@ function readPalette(): Palette {
   const style = getComputedStyle(document.documentElement);
   const read = (name: string) => style.getPropertyValue(name).trim();
   return { lineStrong: read("--line-strong"), ink: read("--ink"), ink2: read("--ink-2"), accentText: read("--accent-text") };
-}
-
-/** The net's ring swings out and settles: a decaying sine over progress 0 to 1. */
-function netSwing(progress: number): number {
-  return Math.sin(progress * Math.PI * 4) * (1 - progress) * 2.4;
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -85,7 +79,14 @@ export default function Basketball({ started, onLive }: GameProps) {
       return aim.keys ? aimFromKeys(aim.angleDeg, aim.power) : null;
     };
 
+    /** The beat's story, while the game has not started: its title screen plays it. */
+    let story: number | null = null;
+
     const render = (now: number) => {
+      if (!game && story !== null) {
+        drawScene(ctx, view, demoScene(story), palette);
+        return;
+      }
       const shown = game && game.phase === "ready" ? currentAim() : null;
       const left = fx.flashUntil - now;
       const scene: Scene = {
@@ -121,7 +122,15 @@ export default function Basketball({ started, onLive }: GameProps) {
     resize();
 
     if (!game) {
+      const stopStory = followStory(stage, (progress) => {
+        story = progress;
+        if (progress === null) delete canvas.dataset.demo;
+        else canvas.dataset.demo = demoMoment(progress);
+        render(performance.now());
+      });
       return () => {
+        stopStory();
+        delete canvas.dataset.demo;
         sizeObserver.disconnect();
         themeObserver.disconnect();
       };

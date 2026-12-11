@@ -33,6 +33,17 @@ export interface Scene {
   swing: number;
 }
 
+/** How long the made-shot accent lasts. */
+export const FLASH_MS = 480;
+/** The dotted aim: how many dots, and the seconds of flight between them. */
+export const PREVIEW_POINTS = 14;
+export const PREVIEW_STEP = 0.07;
+
+/** The net's ring swings out and settles: a decaying sine over progress 0 to 1. */
+export function netSwing(progress: number): number {
+  return Math.sin(progress * Math.PI * 4) * (1 - progress) * 2.4;
+}
+
 /** Floor sits this far above the bottom edge, in world units. */
 const FLOOR_MARGIN = 8;
 

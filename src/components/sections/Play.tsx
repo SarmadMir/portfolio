@@ -10,7 +10,7 @@ type Game = keyof typeof PLAY;
 function GameWindow({ game, children }: { game: Game; children: ReactNode }) {
   const beat = PLAY[game];
   return (
-    <div data-window={game} data-reveal="open" data-parallax="-0.2" className="stone overflow-hidden rounded-lg shadow-stone">
+    <div data-window={game} data-reveal="open" className="stone overflow-hidden rounded-lg shadow-stone">
       <div className="stone flex h-8 items-center justify-between border-b border-line px-4 [--stone:var(--surface-2)]">
         <span className="type-taskbar">{beat.title}</span>
         <span className="type-label text-ink-2 uppercase">{beat.tag}</span>
@@ -20,19 +20,30 @@ function GameWindow({ game, children }: { game: Game; children: ReactNode }) {
   );
 }
 
+/**
+ * The beat's words, in the order its story plays: who plays it, what the game
+ * shows, then the visitor's turn. Beside them a hairline fills as the story
+ * runs (from 1024px, with motion); otherwise it is not drawn.
+ */
 function Words({ game }: { game: Game }) {
   const beat = PLAY[game];
   return (
-    <div data-reveal-stagger data-field-quiet className="flex flex-col gap-4 md:gap-6">
-      <h3 id={`${game}-title`} className="type-title-2">
-        {beat.title}
-      </h3>
-      <p className="type-body-lg md:max-w-105">
-        <Pending>{beat.line}</Pending>
-      </p>
-      <div className="flex flex-col gap-2">
-        <span className="eyebrow">How to play</span>
-        <p className="type-small text-ink-2 md:max-w-105">{beat.how}</p>
+    <div data-field-quiet className="relative lg:pl-10">
+      <div aria-hidden data-story-track className="absolute inset-y-0 left-0 hidden w-px bg-line">
+        <span data-story-rail className="absolute inset-0 origin-top bg-ink [scale:1_0]" />
+      </div>
+      <div data-reveal-stagger className="flex flex-col gap-4 md:gap-6">
+        <h3 id={`${game}-title`} className="type-title-2">
+          {beat.title}
+        </h3>
+        <p className="type-body-lg md:max-w-105">
+          <Pending>{beat.line}</Pending>
+        </p>
+        <p className="type-body text-ink-2 md:max-w-105">{beat.story}</p>
+        <div className="flex flex-col gap-2">
+          <span className="eyebrow">{beat.cue}</span>
+          <p className="type-small text-ink-2 md:max-w-105">{beat.how}</p>
+        </div>
       </div>
     </div>
   );
@@ -41,9 +52,11 @@ function Words({ game }: { game: Game }) {
 /**
  * Play: two things Sarmad plays, each one something the visitor can play too.
  * Basketball is a free throw; chess is a board with an opponent that answers.
- * Both are quiet until asked: a still frame and a Play button. The field
- * gathers a shot's arc over the first and carries the board's grid out past
- * the second.
+ * Each is a beat with a story: as its window comes into view the game's title
+ * screen plays it (a shot that drops through, an opening), scrubbed by the
+ * scroll, and then it is the visitor's turn. Under reduced motion, and with no
+ * script, the title screen is still. The field gathers a shot's arc over the
+ * first and carries the board's grid out past the second.
  */
 export function Play() {
   return (

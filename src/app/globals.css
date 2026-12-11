@@ -12,6 +12,7 @@
 @import "../styles/work.css";
 @import "../styles/boot.css";
 @import "../styles/reveals.css";
+@import "../styles/story.css";
 @source "../**/*.{ts,tsx}";
 
 /* theme-light: styles for the limestone theme only (data-theme is on <html>, or on any element). */

@@ -12,7 +12,7 @@ describe("describeMove", () => {
 
   it("names the piece taken", () => {
     const move = play("4k3/8/8/3p4/4P3/8/8/4K3 b - - 0 1", "d5", "e4");
-    expect(describeMove(move)).toBe("Black played pawn takes pawn on e4.");
+    expect(describeMove(move)).toBe("Black's pawn took the pawn on e4.");
   });
 
   it("says castling and promotion", () => {

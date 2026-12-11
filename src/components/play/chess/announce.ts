@@ -9,7 +9,7 @@ export function describeMove(move: Move): string {
   if (move.flags.includes("q")) return `${who} castled queenside.`;
   const piece = NAMES[move.piece];
   const base = move.captured
-    ? `${who} played ${piece} takes ${NAMES[move.captured]} on ${move.to}`
+    ? `${who}'s ${piece} took the ${NAMES[move.captured]} on ${move.to}`
     : `${who} played ${piece} to ${move.to}`;
   return `${base}${move.promotion ? `, promoting to ${NAMES[move.promotion]}` : ""}.`;
 }

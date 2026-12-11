@@ -21,7 +21,7 @@ function Qr() {
       aria-label={`QR code for ${site.domain}`}
       viewBox={`0 0 ${modules.length} ${modules.length}`}
       shapeRendering="crispEdges"
-      className="block size-25 fill-ink md:size-37.5"
+      className="block size-25 fill-ink @min-[32rem]:size-37.5"
     >
       <path d={d} />
     </svg>
@@ -33,23 +33,25 @@ function Qr() {
  * Save contact and Copy email, the form, the direct links. The card does not
  * flip; under a mouse on the wide frame it leans a few degrees towards the
  * pointer (motion/tilt.ts). Send is the screen's one bronze fill.
+ * The card is sized by the room its column gives it, not by the screen: the
+ * narrow column of the first two-column frame (1024) gets the phone's card.
  */
 export function Contact() {
   return (
     <Section id="contact" title="Contact">
       <div data-fold className="mt-6 flex flex-col gap-10 md:mt-8 md:gap-12 lg:grid lg:grid-cols-2 lg:items-start lg:gap-24">
-        <div className="flex flex-col gap-4 md:gap-8">
+        <div className="@container flex flex-col gap-4 md:gap-8">
           <div
             role="group"
             aria-label="Business card"
             data-card
             data-reveal="open"
-            className="stone flex aspect-7/4 w-full max-w-140 justify-between gap-4 overflow-hidden rounded-lg p-5 shadow-stone md:p-8"
+            className="stone flex aspect-7/4 w-full max-w-140 justify-between gap-4 overflow-hidden rounded-lg p-5 shadow-stone @min-[32rem]:p-8"
           >
             <div className="flex min-w-0 flex-1 flex-col justify-between">
-              <Mark className="block size-6 md:size-8" />
+              <Mark className="block size-6 shrink-0 @min-[32rem]:size-8" />
               <div className="flex flex-col gap-1">
-                <span className="type-title-3 md:type-title-2">{site.name}</span>
+                <span className="type-title-3 @min-[32rem]:type-title-2">{site.name}</span>
                 <span className="type-small text-ink-2">{site.role}</span>
               </div>
               <div className="type-code flex flex-col text-ink-2">
@@ -59,9 +61,9 @@ export function Contact() {
                 <span>{site.domain}</span>
               </div>
             </div>
-            <div className="flex shrink-0 flex-col items-center justify-center gap-2 md:gap-3">
+            <div className="flex shrink-0 flex-col items-center justify-center gap-2 @min-[32rem]:gap-3">
               <div className="rounded-sm shadow-[0_0_0_1px_var(--line-strong)]">
-                <div data-theme="light" className="rounded-sm bg-ground p-2 md:p-4">
+                <div data-theme="light" className="rounded-sm bg-ground p-2 @min-[32rem]:p-4">
                   <Qr />
                 </div>
               </div>

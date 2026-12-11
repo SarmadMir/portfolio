@@ -11,7 +11,8 @@ const EMPTY: ContactValues = { name: "", email: "", message: "" };
 /**
  * The contact form. Validated when a field loses focus and on Send; an error is the negative
  * border plus a sentence that says how to fix it. Sending disables the
- * button; Sent replaces the form and takes focus (the form, with the focused button, is gone);
+ * button; Sent replaces the form and takes focus (the form, with the focused button, is gone),
+ * in the room the form had, so the section does not close up under the visitor;
  * a failure says so and leaves the message intact. One live region stays mounted from the
  * start so that the result is announced when it arrives.
  */
@@ -21,6 +22,9 @@ export function ContactForm() {
   const [errors, setErrors] = useState<ContactErrors>({});
   const [status, setStatus] = useState<Status>("idle");
   const sentRef = useRef<HTMLDivElement>(null);
+  const roomRef = useRef<HTMLDivElement>(null);
+  /** The height the form took when it was sent: Sent keeps it. */
+  const [room, setRoom] = useState<number>();
 
   useEffect(() => {
     if (status === "sent") sentRef.current?.focus();
@@ -48,6 +52,7 @@ export function ContactForm() {
       event.currentTarget.querySelector<HTMLElement>(`[name="${firstInvalid}"]`)?.focus();
       return;
     }
+    const height = roomRef.current?.offsetHeight;
     setStatus("sending");
     const company = new FormData(event.currentTarget).get("company");
     const response = await fetch("/api/contact", {
@@ -55,6 +60,7 @@ export function ContactForm() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...values, company }),
     }).catch(() => null);
+    if (response?.ok) setRoom(height);
     setStatus(response?.ok ? "sent" : response?.status === 429 ? "limited" : "failed");
   };
 
@@ -69,7 +75,7 @@ export function ContactForm() {
   const sent = status === "sent";
 
   return (
-    <>
+    <div ref={roomRef} className="flex flex-col gap-4" style={sent && room ? { minHeight: room } : undefined}>
       <div role="status">
         {sent ? (
           <div ref={sentRef} tabIndex={-1} data-contact-result className="flex flex-col gap-2 outline-none">
@@ -182,6 +188,6 @@ export function ContactForm() {
           ) : null}
         </form>
       )}
-    </>
+    </div>
   );
 }

@@ -249,6 +249,7 @@ test.describe("1440, dark", () => {
     const live = contact.getByRole("status");
     await expect(live).toHaveCount(1);
     await expect(live).toBeEmpty();
+    const height = (await box(contact)).h;
     await contact.getByRole("button", { name: "Send" }).click();
     await expect(contact.getByRole("button", { name: "Sending" })).toBeDisabled();
     const result = contact.locator("[data-contact-result]");
@@ -259,6 +260,8 @@ test.describe("1440, dark", () => {
     await expect(live.locator("[data-contact-result]")).toContainText("Sent");
     expect(await style(result.getByText("Sent"), "color")).toBe("rgb(143, 184, 166)");
     await expect(contact.getByLabel("Name", { exact: true })).toHaveCount(0);
+    // Sent takes the form's place without the section closing up under the visitor.
+    expect((await box(contact)).h).toBe(height);
   });
 
   test("the form: a failed send says so and keeps what was written", async ({ page }) => {
@@ -329,6 +332,35 @@ test.describe("1440, dark", () => {
     await expect(page.locator("#play")).toContainText("[placeholder");
     // Nothing is wider than the page.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1440);
+  });
+});
+
+/** How many lines a piece of text is set on. */
+const lines = (locator: Locator) =>
+  locator.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return new Set([...range.getClientRects()].filter((rect) => rect.width > 0).map((rect) => Math.round(rect.top))).size;
+  });
+
+test.describe("1024, dark: the narrowest two-column frame", () => {
+  test.use({ viewport: { width: 1024, height: 768 }, colorScheme: "dark" });
+
+  test("contact: the card keeps its name on one line and its mark whole and square, never under 16px", async ({ page }) => {
+    await page.goto("/");
+    await frame(page, "contact", 56);
+    const card = page.locator("#contact").getByRole("group", { name: "Business card" });
+    const mark = await box(card.locator("svg").first());
+    expect(mark.w).toBeGreaterThanOrEqual(16);
+    expect(mark.h).toBe(mark.w);
+    expect(await lines(card.getByText("Sarmad Mir", { exact: true }))).toBe(1);
+    expect(await lines(card.getByText("Software engineer", { exact: true }))).toBe(1);
+    // Everything on the card is inside it.
+    const outer = await box(card);
+    for (const text of ["sarmadmir.dev", "Scan for the site"]) {
+      const inner = await box(card.getByText(text, { exact: true }));
+      expect(inner.y + inner.h, text).toBeLessThanOrEqual(outer.y + outer.h);
+    }
   });
 });
 

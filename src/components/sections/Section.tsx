@@ -27,7 +27,7 @@ export function Section({
   return (
     <section id={id} aria-labelledby={`${id}-title`} data-section={id} className={`px-4 pt-12 md:px-16 md:pt-16 ${scrollMargin}`} style={style}>
       <div className="mx-auto w-full max-w-328">
-        <h2 id={`${id}-title`} data-section-title className={`type-title-1 md:h-12 ${titleClassName}`}>
+        <h2 id={`${id}-title`} data-section-title data-field-quiet className={`type-title-1 md:h-12 ${titleClassName}`}>
           {title}
         </h2>
         {children}

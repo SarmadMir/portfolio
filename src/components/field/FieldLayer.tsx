@@ -38,8 +38,9 @@ export function FieldLayer({ data, colours, still }: { data: FieldData; colours:
   useEffect(() => () => field.dispose(), [field]);
   useEffect(() => {
     field.setColours(colours);
+    field.setQuiet(data.quiet);
     invalidate();
-  }, [field, colours, geometry, invalidate]);
+  }, [field, colours, data, geometry, invalidate]);
 
   useFrame((state, delta) => {
     const frame = inputs.frame();

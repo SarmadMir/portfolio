@@ -44,6 +44,8 @@ export interface FieldLayout {
   seams?: { anchor: number }[];
   /** The stretch of scroll during which the Work stage is pinned and the page does not move. */
   pin?: Pin;
+  /** Blocks of reading text, where the page has them. The field keeps clear of these. */
+  quiet?: Rect[];
 }
 
 export interface Pin {
@@ -67,6 +69,8 @@ export interface FieldData {
   group: Float32Array;
   /** 0 to 1, for the idle breath's phase. */
   seed: Float32Array;
+  /** QUIET_LIMIT blocks of reading text (x, y, width, height each), in the space the particles are anchored in. */
+  quiet: Float32Array;
 }
 
 /** Far particles follow the scroll at this share of its rate; near ones at the full rate. */
@@ -85,6 +89,48 @@ export function screenY(particle: { y: number; depth: number; anchor: number }, 
 export function contentScroll(scroll: number, pin: Pin | undefined): number {
   if (!pin) return scroll;
   return scroll - Math.min(pin.length, Math.max(0, scroll - pin.start));
+}
+
+/** How many blocks of reading text the scene keeps clear at once. */
+export const QUIET_LIMIT = 16;
+
+/** A particle is gone within `gone` pixels of a block of text and whole again `back` pixels out. */
+export const QUIET_EDGE = { gone: 4, back: 16 } as const;
+
+/** Anything smaller is not text: a title docked out of sight is one pixel square. */
+const LEAST_TEXT = 8;
+
+/**
+ * The page's blocks of reading text as the scene reads them: four numbers a
+ * block, the largest QUIET_LIMIT of them, the unused slots empty and far away.
+ * A block below the Work stage moves up by the pinned stretch, into the space
+ * the particles are anchored in, so the two stay together down the page.
+ */
+export function quietZones(blocks: Rect[], pin: Pin | undefined): Float32Array {
+  const zones = new Float32Array(QUIET_LIMIT * 4);
+  for (let i = 0; i < QUIET_LIMIT; i += 1) zones.set([-1e6, -1e6, 0, 0], i * 4);
+  blocks
+    .filter((block) => block.w >= LEAST_TEXT && block.h >= LEAST_TEXT)
+    .sort((a, b) => b.w * b.h - a.w * a.h)
+    .slice(0, QUIET_LIMIT)
+    .forEach((block, i) => zones.set([block.x, pin && block.y > pin.start ? block.y - pin.length : block.y, block.w, block.h], i * 4));
+  return zones;
+}
+
+const smoothstep = (low: number, high: number, value: number) => {
+  const t = Math.min(1, Math.max(0, (value - low) / (high - low)));
+  return t * t * (3 - 2 * t);
+};
+
+/** How much of a particle is drawn at a point on screen: 0 over reading text, 1 away from it. The shader does the same sum. */
+export function quietAt(x: number, y: number, zones: Float32Array, scroll: number): number {
+  let clear = 1;
+  for (let i = 0; i < zones.length; i += 4) {
+    const top = zones[i + 1] - scroll;
+    const outside = Math.max(zones[i] - x, x - zones[i] - zones[i + 2], top - y, y - top - zones[i + 3]);
+    clear = Math.min(clear, smoothstep(QUIET_EDGE.gone, QUIET_EDGE.back, outside));
+  }
+  return clear;
 }
 
 /**
@@ -279,6 +325,7 @@ export function buildField(layout: FieldLayout): FieldData {
     anchor: new Float32Array(count),
     group: new Float32Array(count),
     seed: new Float32Array(count),
+    quiet: quietZones(layout.quiet ?? [], layout.pin),
   };
   const phase = sequence(101);
   for (let i = 0; i < count; i += 1) {

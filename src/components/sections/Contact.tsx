@@ -69,7 +69,7 @@ export function Contact() {
             </div>
           </div>
 
-          <div data-reveal className="flex flex-col gap-2 md:flex-row md:items-center md:gap-4">
+          <div data-reveal data-field-quiet className="flex flex-col gap-2 md:flex-row md:items-center md:gap-4">
             <div className="flex gap-3 md:gap-4">
               <a href={site.vcard} download className="btn btn-ghost max-md:h-12 max-md:flex-1">
                 Save contact
@@ -83,7 +83,7 @@ export function Contact() {
           </div>
         </div>
 
-        <div data-reveal className="flex flex-col gap-4">
+        <div data-reveal data-field-quiet className="flex flex-col gap-4">
           <ContactForm />
           <ul className="mt-2 flex flex-wrap gap-x-6 border-t border-line pt-4 md:mt-4 md:gap-x-8 md:pt-6">
             {LINKS.map((link) => (

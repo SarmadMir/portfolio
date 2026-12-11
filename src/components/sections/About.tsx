@@ -62,7 +62,7 @@ export function About() {
           </p>
         </div>
 
-        <div data-reveal-stagger className="flex flex-col gap-8">
+        <div data-reveal-stagger data-field-quiet className="flex flex-col gap-8">
           <p className="type-body-lg">
             <Pending>{ABOUT.facts}</Pending>
           </p>
@@ -107,7 +107,7 @@ export function About() {
             </p>
             <Transport className="absolute inset-x-2 bottom-1 md:inset-x-4 md:bottom-4" />
           </div>
-          <figcaption className="flex flex-col gap-2">
+          <figcaption data-field-quiet className="flex flex-col gap-2">
             <span className="type-title-3">{ABOUT.clip.title}</span>
             <span className="type-small text-ink-2">
               <Pending>{ABOUT.clip.note}</Pending>
@@ -115,7 +115,7 @@ export function About() {
           </figcaption>
         </figure>
 
-        <div data-reveal-stagger className="flex flex-col gap-4">
+        <div data-reveal-stagger data-field-quiet className="flex flex-col gap-4">
           <h3 className="eyebrow">Listening</h3>
           <div data-listening className="stone ring-line flex items-center gap-3 rounded-md p-3 md:gap-4">
             <div aria-hidden className="size-12 shrink-0 rounded-sm bg-surface-2" />

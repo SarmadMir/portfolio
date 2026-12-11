@@ -1,4 +1,4 @@
-import { expect, pastBoot, test } from "./fixtures";
+import { expect, pastBoot, test, type Page } from "./fixtures";
 
 /**
  * The field: one particle layer behind the whole page, drawn on the stage (the
@@ -112,3 +112,72 @@ test.describe("the field", () => {
     }
   });
 });
+
+/**
+ * Counts the field's pixels in a screenshot taken with everything but the
+ * stage hidden: whatever is not the ground's colour is then a particle.
+ * Returns how many there are in the whole frame and how many of those fall
+ * inside a block of reading text.
+ */
+async function fieldPixels(page: Page): Promise<{ anywhere: number; overText: number }> {
+  const shot = (await page.screenshot()).toString("base64");
+  return page.evaluate(async (png) => {
+    const bytes = Uint8Array.from(atob(png), (character) => character.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d")!;
+    context.drawImage(bitmap, 0, 0);
+    const { data, width, height } = context.getImageData(0, 0, bitmap.width, bitmap.height);
+    // The ground is the commonest colour by far.
+    const tally = new Map<number, number>();
+    for (let i = 0; i < data.length; i += 4) {
+      const colour = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
+      tally.set(colour, (tally.get(colour) ?? 0) + 1);
+    }
+    const ground = [...tally].sort((a, b) => b[1] - a[1])[0][0];
+    const [r, g, b] = [ground >> 16, (ground >> 8) & 255, ground & 255];
+    const blocks = [...document.querySelectorAll("[data-field-quiet]")]
+      .map((element) => element.getBoundingClientRect())
+      .filter((box) => box.width > 8 && box.height > 8);
+    let anywhere = 0;
+    let overText = 0;
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const i = (y * width + x) * 4;
+        if (Math.abs(data[i] - r) + Math.abs(data[i + 1] - g) + Math.abs(data[i + 2] - b) < 12) continue;
+        anywhere += 1;
+        if (blocks.some((box) => x >= box.left && x < box.right - 1 && y >= box.top && y < box.bottom - 1)) overText += 1;
+      }
+    }
+    return { anywhere, overText };
+  }, shot);
+}
+
+for (const frame of [
+  { name: "375, light", viewport: { width: 375, height: 812 }, colorScheme: "light" as const },
+  { name: "1440, dark", viewport: { width: 1440, height: 900 }, colorScheme: "dark" as const },
+]) {
+  test.describe(`the field and reading text: ${frame.name}`, () => {
+    test.use({ viewport: frame.viewport, colorScheme: frame.colorScheme });
+
+    test("no particle is drawn over a block of reading text, wherever the page is", async ({ page }) => {
+      test.slow();
+      await page.goto("/");
+      await expect(page.locator(READY)).toHaveCount(1, { timeout: 15_000 });
+      expect(await page.locator("[data-field-quiet]").count()).toBeGreaterThan(6);
+      await page.addStyleTag({ content: "* { visibility: hidden !important } canvas[data-stage] { visibility: visible !important }" });
+
+      const end = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+      const seen = { anywhere: 0, overText: 0 };
+      for (let y = 0; y <= end; y += 420) {
+        await page.evaluate((top) => window.scrollTo(0, top), y);
+        await page.waitForTimeout(350);
+        const pixels = await fieldPixels(page);
+        seen.anywhere += pixels.anywhere;
+        seen.overText += pixels.overText;
+      }
+      // The field is there to be seen at all, so a clear block means something.
+      expect(seen.anywhere).toBeGreaterThan(500);
+      expect(seen.overText).toBe(0);
+    });
+  });
+}

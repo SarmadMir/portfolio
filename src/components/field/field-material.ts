@@ -1,13 +1,15 @@
 import { ShaderMaterial, Vector2, Vector3 } from "three";
 import type { StageColours } from "@/lib/stage/protocol";
-import { GROUP } from "./formations";
+import { GROUP, QUIET_EDGE, QUIET_LIMIT } from "./formations";
 
 /**
  * The field's one material. Particles are placed in CSS pixels by the vertex
  * shader (no camera): each sits on its mark when the page is at its anchor and
  * moves with the scroll at a rate set by its depth. Depth is also lightness:
  * far particles are field-far, near ones field-near. Within 64px of the
- * pointer a particle turns field-live and leans towards it.
+ * pointer a particle turns field-live and leans towards it. Over a block of
+ * reading text a particle is not drawn at all: it fades out as it comes up to
+ * the block's edge and returns on the far side.
  * Colours are written as given (sRGB in, sRGB out), so they match the tokens exactly.
  */
 
@@ -22,6 +24,7 @@ uniform vec3 uPointer; // x, y in pixels; z is how present the pointer is, 0 to 
 uniform float uTime;
 uniform float uMotion; // 0 under reduced motion
 uniform float uDpr;
+uniform vec4 uQuiet[ ${QUIET_LIMIT} ]; // blocks of reading text: x, y, width, height, in the space of uScroll
 varying float vNear;
 varying float vLive;
 varying float vRadius;
@@ -51,6 +54,16 @@ void main() {
 	vLive = uPointer.z * ( 1.0 - smoothstep( 44.0, 64.0, distance ) );
 	// A lean towards the pointer, gone by 120px: gravity, not a magnet.
 	p += uMotion * uPointer.z * normalize( toPointer + 0.0001 ) * 5.0 * depth * ( 1.0 - smoothstep( 0.0, 120.0, distance ) );
+
+	// Reading text stays clear, wherever the particle has ended up.
+	float clear = 1.0;
+	for ( int i = 0; i < ${QUIET_LIMIT}; i ++ ) {
+		vec4 zone = uQuiet[ i ];
+		vec2 corner = vec2( zone.x, zone.y - uScroll );
+		vec2 outside = max( corner - p, p - corner - zone.zw );
+		clear = min( clear, smoothstep( ${QUIET_EDGE.gone}.0, ${QUIET_EDGE.back}.0, max( outside.x, outside.y ) ) );
+	}
+	vFade *= clear;
 
 	vNear = step( 0.66, depth );
 	vRadius = 0.8 + depth * 1.1;
@@ -113,6 +126,8 @@ export function createFieldMaterial() {
     uFar: { value: new Vector3() },
     uNear: { value: new Vector3() },
     uLive: { value: new Vector3() },
+    // Flat: four numbers a block. Empty slots sit far away and clear nothing.
+    uQuiet: { value: new Float32Array(QUIET_LIMIT * 4).fill(-1e6) },
   };
   const material = new ShaderMaterial({
     vertexShader: VERTEX,
@@ -129,6 +144,10 @@ export function createFieldMaterial() {
       channels(colours.far, uniforms.uFar.value);
       channels(colours.near, uniforms.uNear.value);
       channels(colours.live, uniforms.uLive.value);
+    },
+    /** The page's blocks of reading text, as buildField lays them out. */
+    setQuiet(zones: Float32Array) {
+      if (zones.length === uniforms.uQuiet.value.length) uniforms.uQuiet.value.set(zones);
     },
     update(frame: FieldFrame) {
       uniforms.uViewport.value.set(frame.width, frame.height);

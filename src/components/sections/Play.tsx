@@ -23,7 +23,7 @@ function GameWindow({ game, children }: { game: Game; children: ReactNode }) {
 function Words({ game }: { game: Game }) {
   const beat = PLAY[game];
   return (
-    <div data-reveal-stagger className="flex flex-col gap-4 md:gap-6">
+    <div data-reveal-stagger data-field-quiet className="flex flex-col gap-4 md:gap-6">
       <h3 id={`${game}-title`} className="type-title-2">
         {beat.title}
       </h3>

@@ -51,6 +51,9 @@ function measure(): FieldLayout {
   const strip = track ? getComputedStyle(track).flexDirection === "row" : false;
   const lanes = work && strip ? { anchor: pin ? pin.start : clamp(pageBox(work).y, 0, maxScroll) } : undefined;
 
+  // Reading text: the field keeps clear of every block that says it is one.
+  const quiet = [...document.querySelectorAll<HTMLElement>("[data-field-quiet]")].map(pageBox);
+
   return {
     width,
     height,
@@ -63,6 +66,7 @@ function measure(): FieldLayout {
     rest: { anchor: maxScroll },
     seams,
     pin,
+    quiet,
   };
 }
 

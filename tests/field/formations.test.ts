@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { FIELD_BUDGET, GROUP, buildField, contentScroll, screenY, seamY, type FieldLayout } from "@/components/field/formations";
+import {
+  FIELD_BUDGET,
+  GROUP,
+  QUIET_LIMIT,
+  buildField,
+  contentScroll,
+  quietAt,
+  quietZones,
+  screenY,
+  seamY,
+  type FieldLayout,
+} from "@/components/field/formations";
 
 const wide: FieldLayout = {
   width: 1440,
@@ -244,5 +255,60 @@ describe("the Work pin", () => {
     // And the page's last alignment is the end of the content, not of the scroll.
     const rest = particles(pinned).filter((p) => p.group === GROUP.rest);
     expect(new Set(rest.map((p) => p.anchor))).toEqual(new Set([6000 - 800]));
+  });
+});
+
+describe("quiet zones: the field keeps clear of reading text", () => {
+  const text = { x: 16, y: 1400, w: 343, h: 160 };
+
+  it("carries each block of text to the scene, where the page has it", () => {
+    const field = buildField({ ...small, quiet: [text] });
+    expect(field.quiet).toHaveLength(QUIET_LIMIT * 4);
+    expect([...field.quiet.slice(0, 4)]).toEqual([16, 1400, 343, 160]);
+  });
+
+  it("leaves the unused slots empty and far away, so a page with no text clears nothing", () => {
+    const zones = buildField(small).quiet;
+    expect(zones).toHaveLength(QUIET_LIMIT * 4);
+    for (let i = 0; i < zones.length; i += 4) expect([zones[i + 2], zones[i + 3]]).toEqual([0, 0]);
+    for (const [x, y] of [[0, 0], [187, 406], [375, 812]]) expect(quietAt(x, y, zones, 0)).toBe(1);
+  });
+
+  it("moves a block below the Work stage up by the pinned stretch, as the particles are", () => {
+    const zones = quietZones([text, { ...text, y: 4000 }], { start: 2800, length: 800 });
+    expect(zones[1]).toBe(1400);
+    expect(zones[5]).toBe(3200);
+  });
+
+  it("keeps the largest blocks when the page has more than the scene has room for", () => {
+    const many = Array.from({ length: QUIET_LIMIT + 3 }, (_, i) => ({ x: 0, y: i * 300, w: 100 + i * 10, h: 100 }));
+    const zones = quietZones(many, undefined);
+    const widths = Array.from({ length: QUIET_LIMIT }, (_, i) => zones[i * 4 + 2]);
+    expect(Math.min(...widths)).toBe(130);
+    expect(Math.max(...widths)).toBe(100 + (QUIET_LIMIT + 2) * 10);
+  });
+
+  it("ignores a box too small to be text: a title docked out of sight is one pixel square", () => {
+    const zones = quietZones([{ x: 64, y: 2800, w: 1, h: 1 }, text], undefined);
+    expect([...zones.slice(0, 4)]).toEqual([16, 1400, 343, 160]);
+    expect(zones[6]).toBe(0);
+  });
+
+  it("quietAt: nothing inside a block or within 4px of it, everything from 16px out", () => {
+    const zones = quietZones([text], undefined);
+    // At scroll 1000 the block is on screen from y 400 to 560, x 16 to 359.
+    expect(quietAt(100, 480, zones, 1000)).toBe(0);
+    expect(quietAt(100, 397, zones, 1000)).toBe(0);
+    expect(quietAt(100, 563, zones, 1000)).toBe(0);
+    expect(quietAt(100, 384, zones, 1000)).toBe(1);
+    expect(quietAt(100, 576, zones, 1000)).toBe(1);
+    const fading = quietAt(100, 390, zones, 1000);
+    expect(fading).toBeGreaterThan(0);
+    expect(fading).toBeLessThan(1);
+    // Sideways too: 8px left of the block.
+    expect(quietAt(8, 480, zones, 1000)).toBeGreaterThan(0);
+    expect(quietAt(8, 480, zones, 1000)).toBeLessThan(1);
+    // And the block moves with the page: somewhere else, the same point is clear.
+    expect(quietAt(100, 480, zones, 0)).toBe(1);
   });
 });

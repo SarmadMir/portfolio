@@ -16,7 +16,7 @@ export function Hero() {
       className="relative flex min-h-dvh flex-col justify-center px-4 pt-[env(safe-area-inset-top,0px)] md:px-16 md:pt-[calc(var(--space-6)+var(--space-12))] md:pb-24"
     >
       <div className="mx-auto w-full max-w-328">
-        <div className="flex flex-col gap-5 md:w-160 md:gap-6">
+        <div data-field-quiet className="flex flex-col gap-5 md:w-160 md:gap-6">
           <h1 id="hero-name" data-arrive className="type-hero">
             {site.name}
           </h1>

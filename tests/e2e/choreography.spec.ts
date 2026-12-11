@@ -234,7 +234,9 @@ test.describe("1440, motion on", () => {
     const own = (target: typeof card) => target.evaluate((el) => ({ property: getComputedStyle(el).transitionProperty, delay: getComputedStyle(el).transitionDelay }));
     const before = { card: await own(card), row: await own(row) };
     await scrollTo(page, await sectionTop(page, "about"));
-    await expect(row).toHaveAttribute("data-revealed", "", { timeout: 10_000 }).catch(() => undefined);
+    // The group is what arrives (it is marked, its members are not), and it hands each member its place in the stagger: 80ms apiece.
+    await expect(row.locator("xpath=..")).toHaveAttribute("data-revealed", "");
+    await expect(row).toHaveCSS("--reveal-delay", "160ms");
     await scrollTo(page, await sectionTop(page, "contact"));
     await expect(card).toHaveAttribute("data-revealed", "");
     await expect.poll(() => card.evaluate((el) => getComputedStyle(el).opacity), { timeout: 10_000 }).toBe("1");

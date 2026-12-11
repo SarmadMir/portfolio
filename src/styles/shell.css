@@ -35,3 +35,49 @@
   animation-duration: var(--duration-base);
   animation-timing-function: var(--ease-standard);
 }
+
+/*
+ * The cursor's dot: space-2 across, space-6 over anything that can be pressed
+ * (three times, by scale, so nothing is laid out again). It has no colour of
+ * its own: it inverts what is under it, which is ink on the ground in either
+ * theme and leaves a label under it readable. Where the backdrop cannot be
+ * filtered it is plain ink. components/shell/Cursor.tsx moves it.
+ */
+[data-cursor] {
+  position: fixed;
+  top: calc(var(--space-2) / -2);
+  left: calc(var(--space-2) / -2);
+  z-index: var(--z-cursor);
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-pill);
+  background-color: var(--ink);
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    translate var(--duration-fast) var(--ease-standard),
+    scale var(--duration-fast) var(--ease-standard),
+    opacity var(--duration-fast) var(--ease-standard);
+}
+
+@supports (backdrop-filter: invert(1)) {
+  [data-cursor] {
+    background-color: transparent;
+    backdrop-filter: invert(1);
+  }
+}
+
+[data-cursor="rest"],
+[data-cursor="over"] {
+  opacity: 1;
+}
+
+[data-cursor="over"] {
+  scale: 3;
+}
+
+@media print {
+  [data-cursor] {
+    display: none;
+  }
+}

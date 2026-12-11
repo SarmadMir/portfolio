@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "./fixtures";
+import { expect, pastBoot, test, type Locator, type Page } from "./fixtures";
 
 /**
  * The shell against the mockups ("Hero + taskbar · 1440", "Taskbar states",
@@ -202,5 +202,89 @@ test.describe("375", () => {
   test("the theme control is a 44px target at the top right", async ({ page }) => {
     await page.goto("/");
     expect(await box(page.getByRole("button", { name: "Switch to light theme" }))).toEqual({ x: 375 - 16 - 44, y: 12, w: 44, h: 44 });
+  });
+});
+
+/**
+ * The cursor's dot (README, Motion: try-and-decide): 8px, following the pointer,
+ * 24px over anything that can be pressed. The system cursor is never taken away.
+ */
+const dot = (page: Page) => page.locator("[data-cursor]");
+const centre = async (locator: Locator) => {
+  const rect = await locator.boundingBox();
+  if (!rect) throw new Error("no box");
+  return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, w: rect.width };
+};
+
+test.describe("the cursor's dot: 1440, a mouse", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, colorScheme: "dark" });
+
+  test("is not there until a mouse moves, then follows it; the system cursor stays", async ({ page }) => {
+    await page.goto("/");
+    await expect(dot(page)).toHaveAttribute("data-cursor", "hidden");
+    expect(await style(dot(page), "opacity")).toBe("0");
+    await page.mouse.move(900, 500);
+    await expect(dot(page)).toHaveAttribute("data-cursor", "rest");
+    await expect.poll(async () => (await centre(dot(page))).x).toBeCloseTo(900, 0);
+    expect((await centre(dot(page))).y).toBeCloseTo(500, 0);
+    expect((await centre(dot(page))).w).toBeCloseTo(8, 0);
+    await page.mouse.move(300, 700, { steps: 4 });
+    await expect.poll(async () => (await centre(dot(page))).x).toBeCloseTo(300, 0);
+    expect(await style(dot(page), "pointer-events")).toBe("none");
+    expect(await style(dot(page), "z-index")).toBe("60");
+    await expect(dot(page)).toHaveAttribute("aria-hidden", "true");
+    expect(await page.evaluate(() => [getComputedStyle(document.documentElement).cursor, getComputedStyle(document.body).cursor])).toEqual(["auto", "auto"]);
+  });
+
+  test("grows to 24px over a link and comes back to 8px off it", async ({ page }) => {
+    await page.goto("/");
+    const work = page.locator("#top").getByRole("link", { name: "Work" });
+    await work.hover();
+    await expect(dot(page)).toHaveAttribute("data-cursor", "over");
+    await expect.poll(async () => Math.round((await centre(dot(page))).w)).toBe(24);
+    await page.mouse.move(900, 500);
+    await expect(dot(page)).toHaveAttribute("data-cursor", "rest");
+    await expect.poll(async () => Math.round((await centre(dot(page))).w)).toBe(8);
+  });
+
+  test("leaves where text is typed", async ({ page }) => {
+    await page.goto("/");
+    await page.mouse.move(900, 500);
+    await expect(dot(page)).toHaveAttribute("data-cursor", "rest");
+    await page.getByLabel("Name").hover();
+    await expect(dot(page)).toHaveAttribute("data-cursor", "away");
+    await expect.poll(() => style(dot(page), "opacity")).toBe("0");
+  });
+
+  test("goes when the pointer leaves the page", async ({ page }) => {
+    await page.goto("/");
+    await page.mouse.move(900, 500);
+    await expect(dot(page)).toHaveAttribute("data-cursor", "rest");
+    await page.evaluate(() => document.documentElement.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse" })));
+    await expect(dot(page)).toHaveAttribute("data-cursor", "hidden");
+  });
+});
+
+test.describe("the cursor's dot: where it does not belong", () => {
+  test("a finger never brings it", async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+    await pastBoot(context);
+    const page = await context.newPage();
+    await page.goto("/");
+    await page.touchscreen.tap(180, 300);
+    await page.waitForTimeout(200);
+    await expect(dot(page)).toHaveAttribute("data-cursor", "hidden");
+    await context.close();
+  });
+
+  test("reduced motion: nothing follows the pointer", async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+    await pastBoot(context);
+    const page = await context.newPage();
+    await page.goto("/");
+    await page.mouse.move(900, 500);
+    await page.waitForTimeout(200);
+    await expect(dot(page)).toHaveAttribute("data-cursor", "hidden");
+    await context.close();
   });
 });

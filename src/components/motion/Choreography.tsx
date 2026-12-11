@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ScrollTrigger, gsap, useGSAP } from "@/lib/motion/gsap";
 import { useLenis } from "@/lib/motion/SmoothScroll";
 import { motion } from "@/lib/motion/tokens";
+import { folds } from "./folds";
 import { heroFalls, slabsDrift } from "./parallax";
 import { reveals } from "./reveals";
 import { story } from "./story";
@@ -80,6 +81,7 @@ export function Choreography() {
       const media = gsap.matchMedia();
       media.add(`${MOVES} and ${WIDE}`, () => heroFalls());
       media.add(`${MOVES} and ${COMPOSED}`, () => slabsDrift());
+      media.add(`${MOVES} and ${COMPOSED}`, () => folds());
       media.add(`${MOVES} and ${WIDE} and ${FINE}`, () => tilt());
 
       // Trigger positions are measured once. When the page changes height (faces

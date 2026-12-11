@@ -417,6 +417,62 @@ test.describe("1440, motion on", () => {
   });
 });
 
+test.describe("1440, motion on: Contact unfolds", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, colorScheme: "dark", reducedMotion: "no-preference" });
+
+  /** The fold's tilt in degrees and its drop in px, read from the computed matrix (0, 0 when flat). */
+  const fold = (page: Page) =>
+    page.locator("[data-fold]").evaluate((element) => {
+      const matrix = new DOMMatrix(getComputedStyle(element).transform === "none" ? undefined : getComputedStyle(element).transform);
+      return { tilt: Math.round((Math.acos(Math.min(1, matrix.m22)) * 180) / Math.PI), drop: Math.round(matrix.m42) };
+    });
+  const contactAt = (page: Page, share: number) =>
+    page.evaluate((at) => {
+      const contact = document.getElementById("contact")!;
+      window.scrollTo(0, contact.getBoundingClientRect().top + window.scrollY - window.innerHeight * at);
+    }, share);
+
+  test("as Contact arrives it swings up from lying back, and is flat once it is in view; scrolling back folds it again", async ({ page }) => {
+    await page.goto("/");
+    await expect.poll(() => page.locator("[data-fold]").evaluate((element) => element.style.transform), { timeout: 15_000 }).not.toBe("");
+    await contactAt(page, 0.94);
+    await expect.poll(async () => (await fold(page)).tilt).toBeGreaterThan(8);
+    expect((await fold(page)).drop).toBeGreaterThan(40);
+
+    await contactAt(page, 0.3);
+    await expect.poll(() => fold(page)).toEqual({ tilt: 0, drop: 0 });
+
+    await contactAt(page, 0.94);
+    await expect.poll(async () => (await fold(page)).tilt).toBeGreaterThan(8);
+  });
+
+  test("the end of the page completes the fold, however short the page below Contact is", async ({ page }) => {
+    await page.goto("/");
+    await expect.poll(() => page.locator("[data-fold]").evaluate((element) => element.style.transform), { timeout: 15_000 }).not.toBe("");
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect.poll(() => fold(page)).toEqual({ tilt: 0, drop: 0 });
+  });
+});
+
+test.describe("375 and reduced motion: nothing folds", () => {
+  for (const [label, viewport, reducedMotion] of [
+    ["375", { width: 375, height: 812 }, "no-preference"],
+    ["1440 reduced", { width: 1440, height: 900 }, "reduce"],
+  ] as const) {
+    test(`${label}: Contact is flat wherever the page is`, async ({ browser }) => {
+      const context = await browser.newContext({ viewport, reducedMotion });
+      await pastBoot(context);
+      const page = await context.newPage();
+      await page.goto("/");
+      await page.waitForTimeout(1500);
+      await page.evaluate(() => window.scrollTo(0, document.getElementById("contact")!.offsetTop - window.innerHeight * 0.9));
+      await page.waitForTimeout(400);
+      expect(await page.locator("[data-fold]").evaluate((element) => getComputedStyle(element).transform)).toBe("none");
+      await context.close();
+    });
+  }
+});
+
 test.describe("375, motion on", () => {
   test.use({ viewport: { width: 375, height: 812 }, colorScheme: "dark" });
 

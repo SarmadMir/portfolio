@@ -37,7 +37,7 @@ function Qr() {
 export function Contact() {
   return (
     <Section id="contact" title="Contact">
-      <div className="mt-6 flex flex-col gap-10 md:mt-8 md:gap-12 lg:grid lg:grid-cols-2 lg:items-start lg:gap-24">
+      <div data-fold className="mt-6 flex flex-col gap-10 md:mt-8 md:gap-12 lg:grid lg:grid-cols-2 lg:items-start lg:gap-24">
         <div className="flex flex-col gap-4 md:gap-8">
           <div
             role="group"

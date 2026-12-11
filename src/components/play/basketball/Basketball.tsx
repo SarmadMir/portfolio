@@ -77,7 +77,7 @@ export default function Basketball({ started, onLive }: GameProps) {
     let view = makeView(stage.clientWidth || 1, stage.clientHeight || 1);
     const game = started ? createGame() : null;
     const aim = { angleDeg: DEFAULT_ANGLE, power: DEFAULT_POWER, keys: false, drag: null as Aim | null, dragging: false };
-    const fx = { flashUntil: 0, spin: 0.5 };
+    const fx = { flashUntil: 0, spin: 0 };
     const tally = { made: 0, shots: 0 };
 
     const currentAim = (): Aim | null => {

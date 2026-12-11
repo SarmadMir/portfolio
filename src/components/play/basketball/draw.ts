@@ -39,8 +39,8 @@ const FLOOR_MARGIN = 8;
 const LINE = 2;
 const SEAM = 1.5;
 /** Side-seam circle: its radius and its centre distance, in ball radii. */
-const SEAM_R = 2.15;
-const SEAM_D = 1.6;
+const SEAM_R = 1.3;
+const SEAM_D = 0.6;
 const NET_LINE = 1;
 const DOT_R = 2.5;
 /** The preview dots run from this opacity down to the next one: present, never loud. */
@@ -97,7 +97,7 @@ function drawNet(ctx: CanvasRenderingContext2D, view: View, swing: number, color
 }
 
 /**
- * A basketball: the outline, a straight seam through the middle and two curved side seams,
+ * A basketball: the outline, a straight seam each way through the middle (so no angle of spin reads as a single slash) and two curved side seams,
  * all turning with the ball. The curves are arcs of circles centred off to the side.
  */
 function drawBall(ctx: CanvasRenderingContext2D, view: View, ball: Point, spin: number, color: string) {
@@ -115,6 +115,8 @@ function drawBall(ctx: CanvasRenderingContext2D, view: View, ball: Point, spin: 
   ctx.beginPath();
   ctx.moveTo(0, -r);
   ctx.lineTo(0, r);
+  ctx.moveTo(-r, 0);
+  ctx.lineTo(r, 0);
   // Side seams: circles of radius SEAM_R * r centred SEAM_D * r to the right (left seam) and left (right seam).
   const half = Math.acos((SEAM_D * SEAM_D + SEAM_R * SEAM_R - 1) / (2 * SEAM_D * SEAM_R));
   ctx.moveTo(SEAM_D * r + SEAM_R * r * Math.cos(Math.PI - half), SEAM_R * r * Math.sin(Math.PI - half));

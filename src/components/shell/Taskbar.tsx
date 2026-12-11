@@ -129,7 +129,7 @@ export function Taskbar() {
           const current = item.id === place;
           const lensed = item.id === target;
           const shared = {
-            href: `/#${item.anchor}`,
+            href: `#${item.anchor}`,
             "data-item": item.id,
             "aria-current": current ? ("location" as const) : undefined,
             onPointerEnter: () => setHovered(item.id),

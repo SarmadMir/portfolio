@@ -1,19 +1,42 @@
-import { NAV, site } from "@/config/site";
+import type { Metadata } from "next";
+import { About } from "@/components/sections/About";
+import { Contact } from "@/components/sections/Contact";
+import { Hero } from "@/components/sections/Hero";
+import { Play } from "@/components/sections/Play";
+import { Work } from "@/components/sections/Work";
+import { site } from "@/config/site";
 
-/** The home. Step 2 of the build: the shell around section stubs; the sections follow. */
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+};
+
+const person = {
+  "@context": "https://schema.org",
+  "@type": "Person",
+  name: site.name,
+  jobTitle: site.role,
+  url: site.url,
+  sameAs: [site.links.github, site.links.linkedin],
+};
+
+/**
+ * The home: one arc in five sections (who he is and what runs now, what was
+ * built, what else he makes, how to reach him), space-24 apart. Each section
+ * is drawn here in its static state; motion is layered on in step 4.
+ */
 export default function Home() {
   return (
-    <main id="main" className="flex flex-1 flex-col">
-      <section id="top" aria-label={site.name} className="flex min-h-dvh flex-col justify-center px-4 md:px-16">
-        <h1 className="type-hero">{site.name}</h1>
-      </section>
-      {NAV.filter((item) => item.id !== "home").map((item) => (
-        <section key={item.id} id={item.anchor} aria-labelledby={`${item.anchor}-title`} className="min-h-dvh px-4 pt-12 md:px-16 md:pt-16">
-          <h2 id={`${item.anchor}-title`} className="type-title-1">
-            {item.label}
-          </h2>
-        </section>
-      ))}
+    <main id="main" className="flex flex-1 flex-col gap-24 pb-26 md:pb-24">
+      <Hero />
+      <About />
+      <Work />
+      <Play />
+      <Contact />
+      <script
+        type="application/ld+json"
+        // Static, build-time data from src/config/site.ts; no user input reaches this.
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(person).replace(/</g, "\\u003c") }}
+      />
     </main>
   );
 }

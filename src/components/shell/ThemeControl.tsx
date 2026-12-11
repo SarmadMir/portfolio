@@ -1,6 +1,8 @@
 "use client";
 
+import { flushSync } from "react-dom";
 import { Glyph } from "@/components/Glyph";
+import { prefersReducedMotion } from "@/lib/motion/useReducedMotion";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 /**
@@ -11,10 +13,25 @@ import { useTheme } from "@/lib/theme/ThemeProvider";
  */
 export function ThemeControl() {
   const { toggle } = useTheme();
+
+  // A cross-fade of the whole page where the browser can snapshot it; the
+  // switch is instant where it cannot, and under reduced motion.
+  const switchTheme = () => {
+    const root = document.documentElement;
+    if (!document.startViewTransition || prefersReducedMotion()) {
+      toggle();
+      return;
+    }
+    root.dataset.transition = "theme";
+    const transition = document.startViewTransition(() => flushSync(toggle));
+    const done = () => delete root.dataset.transition;
+    transition.finished.then(done, done);
+  };
+
   return (
     <button
       type="button"
-      onClick={toggle}
+      onClick={switchTheme}
       className="frost pointer-events-auto absolute top-[calc(env(safe-area-inset-top,0px)+var(--space-3))] right-4 flex size-11 items-center justify-center rounded-pill text-ink-2 transition-colors [--frost-shadow:inset_0_1px_0_0_var(--frost-edge)] hover:text-ink md:top-7 md:right-16 md:size-10"
     >
       <span className="sr-only theme-light:hidden">Switch to light theme</span>

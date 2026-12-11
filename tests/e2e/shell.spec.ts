@@ -14,6 +14,8 @@ const box = async (locator: Locator) => {
 const style = (locator: Locator, property: string) => locator.evaluate((el, name) => getComputedStyle(el).getPropertyValue(name), property);
 const nav = (page: Page) => page.getByRole("navigation", { name: "Primary" });
 const item = (page: Page, name: string) => nav(page).getByRole("link", { name, exact: true });
+/** The bar and the pill morph over 480ms: geometry is asserted once the morph has ended. */
+const settled = (page: Page) => expect(nav(page)).not.toHaveAttribute("data-morphing");
 
 test.describe("1440, dark", () => {
   test.use({ viewport: { width: 1440, height: 900 }, colorScheme: "dark" });
@@ -77,7 +79,7 @@ test.describe("1440, dark", () => {
     expect((await box(lens)).w).toBe((await box(item(page, "Work"))).w);
     await expect.poll(() => style(item(page, "Work"), "color")).toBe("rgb(207, 169, 122)");
     expect(await style(item(page, "Work").locator("[data-label]"), "scale")).toBe("1.16");
-    expect(await style(item(page, "Home").locator("svg"), "scale")).toBe("none");
+    await expect.poll(() => style(item(page, "Home").locator("svg"), "scale")).toBe("none");
     expect(await box(nav(page))).toEqual(before);
   });
 
@@ -87,6 +89,7 @@ test.describe("1440, dark", () => {
     await page.evaluate(() => window.scrollTo(0, document.getElementById("about")!.offsetTop));
     await page.mouse.move(700, 500);
     await expect(nav(page)).toHaveAttribute("data-state", "pill");
+    await settled(page);
     const pill = await box(nav(page));
     expect(pill.h).toBe(40);
     expect(pill.y).toBe(24);
@@ -104,12 +107,14 @@ test.describe("1440, dark", () => {
     await page.evaluate(() => window.scrollTo(0, document.getElementById("about")!.offsetTop));
     await page.mouse.move(700, 500);
     await expect(nav(page)).toHaveAttribute("data-state", "pill");
+    await settled(page);
 
     await nav(page).hover();
     await expect(nav(page)).toHaveAttribute("data-state", "bar");
     await expect(item(page, "Contact")).toBeVisible();
     await page.mouse.move(700, 500);
     await expect(nav(page)).toHaveAttribute("data-state", "pill");
+    await settled(page);
 
     await nav(page).getByRole("button", { name: "Open navigation" }).click();
     await page.mouse.move(700, 500);

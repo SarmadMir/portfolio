@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentSection, dockFor, isPastHero, lensTarget, type SectionTop } from "@/components/shell/taskbar-state";
+import { currentSection, dockFor, isPastHero, keyTarget, lensTarget, smallBarShown, type SectionTop } from "@/components/shell/taskbar-state";
 
 describe("which section the visitor is in", () => {
   // Tops of the sections, relative to the viewport, in page order.
@@ -55,5 +55,51 @@ describe("the docked title", () => {
 
   it("is empty at home: the pill never shows over the hero", () => {
     expect(dockFor("home", null)).toEqual({ eyebrow: null, title: "" });
+  });
+});
+
+describe("the small frame's bar: hides on the way down, returns on the way up", () => {
+  const base = { shown: true, y: 500, lastY: 500, max: 4000, focusInside: false };
+
+  it("hides when the page moves down and returns when it moves up", () => {
+    expect(smallBarShown({ ...base, y: 560, lastY: 500 })).toBe(false);
+    expect(smallBarShown({ ...base, shown: false, y: 540, lastY: 560 })).toBe(true);
+  });
+
+  it("keeps its state through jitter, and when the page does not move", () => {
+    expect(smallBarShown({ ...base, y: 501, lastY: 500 })).toBe(true);
+    expect(smallBarShown({ ...base, shown: false, y: 499, lastY: 500 })).toBe(false);
+    expect(smallBarShown({ ...base, shown: false })).toBe(false);
+  });
+
+  it("is always shown at the top of the page and at the bottom of it", () => {
+    expect(smallBarShown({ ...base, shown: false, y: 10, lastY: 0 })).toBe(true);
+    expect(smallBarShown({ ...base, shown: false, y: -30, lastY: 0 })).toBe(true);
+    expect(smallBarShown({ ...base, shown: false, y: 3990, lastY: 3900 })).toBe(true);
+  });
+
+  it("is always shown while focus is inside it", () => {
+    expect(smallBarShown({ ...base, y: 900, lastY: 500, focusInside: true })).toBe(true);
+  });
+});
+
+describe("arrow keys across the bar's items", () => {
+  it("moves one item, wrapping at the ends", () => {
+    expect(keyTarget("ArrowRight", 0, 5)).toBe(1);
+    expect(keyTarget("ArrowRight", 4, 5)).toBe(0);
+    expect(keyTarget("ArrowLeft", 2, 5)).toBe(1);
+    expect(keyTarget("ArrowLeft", 0, 5)).toBe(4);
+  });
+
+  it("sends Home to the first item and End to the last", () => {
+    expect(keyTarget("Home", 3, 5)).toBe(0);
+    expect(keyTarget("End", 1, 5)).toBe(4);
+  });
+
+  it("ignores every other key, and focus that is not on an item", () => {
+    expect(keyTarget("ArrowDown", 1, 5)).toBeNull();
+    expect(keyTarget("a", 1, 5)).toBeNull();
+    expect(keyTarget("ArrowRight", -1, 5)).toBeNull();
+    expect(keyTarget("ArrowRight", 0, 0)).toBeNull();
   });
 });

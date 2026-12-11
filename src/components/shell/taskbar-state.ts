@@ -37,3 +37,42 @@ export function dockFor(current: NavId, workWindow: string | null): { eyebrow: s
   if (current === "work" && workWindow) return { eyebrow: label, title: workWindow };
   return { eyebrow: null, title: label };
 }
+
+/** Scrolled less than this from the top or bottom of the page, the small bar is always shown. */
+const EDGE_ZONE = 16;
+/** Moves smaller than this are jitter, not a direction. */
+const DIRECTION_SLACK = 2;
+
+/**
+ * The bottom bar under 768px: hidden while the page moves down, back as soon
+ * as it moves up; never hidden at either end of the page or while focus is in it.
+ */
+export function smallBarShown({
+  shown,
+  y,
+  lastY,
+  max,
+  focusInside,
+}: {
+  shown: boolean;
+  y: number;
+  lastY: number;
+  max: number;
+  focusInside: boolean;
+}): boolean {
+  if (focusInside || y <= EDGE_ZONE || y >= max - EDGE_ZONE) return true;
+  const moved = y - lastY;
+  if (moved > DIRECTION_SLACK) return false;
+  if (moved < -DIRECTION_SLACK) return true;
+  return shown;
+}
+
+/** Which of `count` bar items an arrow, Home or End key sends focus to; null for any other key or when focus is not on an item. */
+export function keyTarget(key: string, index: number, count: number): number | null {
+  if (index < 0 || count <= 0) return null;
+  if (key === "ArrowRight") return (index + 1) % count;
+  if (key === "ArrowLeft") return (index - 1 + count) % count;
+  if (key === "Home") return 0;
+  if (key === "End") return count - 1;
+  return null;
+}

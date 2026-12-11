@@ -1,0 +1,289 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+
+/**
+ * The taskbar's motion, at full motion: the lens's travel, the pill's morph,
+ * the docked title, the Home mark's bend, the small bar's hide, the keyboard and
+ * the theme switch. Resting geometry is asserted in shell.spec.ts; here the
+ * values that are mid-flight are polled until they land.
+ */
+
+const box = async (locator: Locator) => {
+  const rect = await locator.boundingBox();
+  if (!rect) throw new Error("no box");
+  return { x: Math.round(rect.x), y: Math.round(rect.y), w: Math.round(rect.width), h: Math.round(rect.height) };
+};
+const nav = (page: Page) => page.getByRole("navigation", { name: "Primary" });
+const item = (page: Page, name: string) => nav(page).getByRole("link", { name, exact: true });
+const lens = (page: Page) => nav(page).locator("[data-lens]");
+const mark = (page: Page) => item(page, "Home").locator("path");
+const settled = (page: Page) => expect(nav(page)).not.toHaveAttribute("data-morphing");
+const scrollToSection = (page: Page, id: string) => page.evaluate((anchor) => window.scrollTo(0, document.getElementById(anchor)!.offsetTop), id);
+
+const M_PATH = "M83 17 H17 V50 L50 70 L83 50 V83 H17";
+const S_PATH = "M83 17 H17 V50 L50 50 L83 50 V83 H17";
+
+test.describe("1440, full motion", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, colorScheme: "dark" });
+
+  test("the lens ends on the hovered item, then on the section in view when the pointer leaves", async ({ page }) => {
+    await page.goto("/");
+    await item(page, "Contact").hover();
+    await expect.poll(async () => (await box(lens(page))).x).toBe((await box(item(page, "Contact"))).x);
+    expect((await box(lens(page))).w).toBe((await box(item(page, "Contact"))).w);
+
+    // Leaving the bar sends it home again.
+    await page.mouse.move(700, 500);
+    await expect.poll(async () => (await box(lens(page))).x).toBe((await box(item(page, "Home"))).x);
+    expect(await box(lens(page))).toEqual(await box(item(page, "Home")));
+  });
+
+  test("the lens travels: between two items it is seen part-way", async ({ page }) => {
+    await page.goto("/");
+    await item(page, "About").hover();
+    await expect.poll(async () => (await box(lens(page))).x).toBe((await box(item(page, "About"))).x);
+    const from = (await box(item(page, "About"))).x;
+    const to = (await box(item(page, "Contact"))).x;
+    const seen = page.evaluate(
+      ([start, end]) =>
+        new Promise<number[]>((resolve) => {
+          const xs: number[] = [];
+          const glass = document.querySelector("[data-lens]")!;
+          const t0 = performance.now();
+          const tick = () => {
+            const x = glass.getBoundingClientRect().x;
+            if (x > start + 4 && x < end - 4) xs.push(Math.round(x));
+            if (performance.now() - t0 < 500) requestAnimationFrame(tick);
+            else resolve(xs);
+          };
+          tick();
+        }),
+      [from, to],
+    );
+    await item(page, "Contact").hover();
+    expect((await seen).length).toBeGreaterThan(2);
+    await expect.poll(async () => (await box(lens(page))).x).toBe(to);
+  });
+
+  test("the lens is on the section in view once the pill opens", async ({ page }) => {
+    await page.goto("/");
+    await scrollToSection(page, "play");
+    await page.mouse.move(700, 500);
+    await expect(nav(page)).toHaveAttribute("data-state", "pill");
+    await nav(page).getByRole("button", { name: "Open navigation" }).click();
+    await expect(nav(page)).toHaveAttribute("data-state", "bar");
+    await settled(page);
+    await expect.poll(async () => (await box(lens(page))).x).toBe((await box(item(page, "Play"))).x);
+    expect((await box(lens(page))).w).toBe((await box(item(page, "Play"))).w);
+  });
+
+  test("a resize moves the lens at once, without travel", async ({ page }) => {
+    await page.goto("/");
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    expect(await box(lens(page))).toEqual(await box(item(page, "Home")));
+    expect(await lens(page).evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+  });
+
+  test("the pill morphs in over time and settles on the static pill box; interrupted, it returns to the bar box exactly", async ({ page }) => {
+    await page.goto("/");
+    await page.waitForTimeout(400);
+    const bar = await box(nav(page));
+    await page.mouse.move(700, 500);
+
+    const widths = page.evaluate(
+      () =>
+        new Promise<number[]>((resolve) => {
+          const out: number[] = [];
+          const t0 = performance.now();
+          const tick = () => {
+            out.push(Math.round(document.querySelector("nav")!.getBoundingClientRect().width));
+            if (performance.now() - t0 < 700) requestAnimationFrame(tick);
+            else resolve(out);
+          };
+          tick();
+        }),
+    );
+    await scrollToSection(page, "about");
+    const seen = await widths;
+    expect(new Set(seen).size).toBeGreaterThan(4);
+
+    await expect(nav(page)).toHaveAttribute("data-state", "pill");
+    await settled(page);
+    const pill = await box(nav(page));
+    expect(pill.h).toBe(40);
+    expect(pill.y).toBe(24);
+    expect(Math.abs(pill.x + pill.w / 2 - 720)).toBeLessThanOrEqual(1);
+    expect(await nav(page).evaluate((el) => el.getAttribute("style") ?? "")).not.toMatch(/width|height|transform/);
+
+    // Open it, and shut it again half-way: it reverses without a jump and ends on the pill.
+    await nav(page).hover();
+    await page.waitForTimeout(150);
+    await page.mouse.move(700, 500);
+    await expect(nav(page)).toHaveAttribute("data-state", "pill");
+    await expect.poll(() => nav(page).getAttribute("data-morphing")).toBeNull();
+    expect(await box(nav(page))).toEqual(pill);
+
+    // And open it for good: the bar's own box, to the pixel.
+    await nav(page).hover();
+    await expect(nav(page)).toHaveAttribute("data-state", "bar");
+    await settled(page);
+    expect(await box(nav(page))).toEqual(bar);
+  });
+
+  test("the docked title names the section in view", async ({ page }) => {
+    await page.goto("/");
+    await scrollToSection(page, "about");
+    await page.mouse.move(700, 500);
+    await expect(nav(page)).toHaveAttribute("data-state", "pill");
+    const title = nav(page).locator("[data-dock-title]");
+    await expect(title).toHaveText("About");
+    await scrollToSection(page, "play");
+    await expect(title).toHaveText("Play");
+    await scrollToSection(page, "contact");
+    await expect(title).toHaveText("Contact");
+    await scrollToSection(page, "work");
+    await expect(nav(page).locator("[data-dock-eyebrow]")).toHaveText("Work");
+    await settled(page);
+    expect((await box(nav(page))).h).toBe(40);
+  });
+
+  test("the old title leaves upward while the new one arrives, then only the new one is left", async ({ page }) => {
+    await page.goto("/");
+    await scrollToSection(page, "about");
+    await page.mouse.move(700, 500);
+    await expect(nav(page).locator("[data-dock-title]")).toHaveText("About");
+    await settled(page);
+    await scrollToSection(page, "play");
+    await expect.poll(() => nav(page).locator("[data-dock] span[aria-hidden='true']").evaluate((el) => el.textContent ?? "")).toContain("About");
+    await expect.poll(() => nav(page).locator("[data-dock] span[aria-hidden='true']").evaluate((el) => el.textContent ?? "")).toBe("");
+    await expect(nav(page).locator("[data-dock-title]")).toHaveText("Play");
+  });
+
+  test("the Home mark bends M to S on hover and back on leave", async ({ page }) => {
+    await page.goto("/");
+    await expect(mark(page)).toHaveAttribute("d", M_PATH);
+    await item(page, "Home").hover();
+    await expect(mark(page)).toHaveAttribute("d", S_PATH);
+    await page.mouse.move(700, 500);
+    await expect(mark(page)).toHaveAttribute("d", M_PATH);
+  });
+
+  test("the Home mark bends on keyboard focus and back on blur", async ({ page }) => {
+    await page.goto("/");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(item(page, "Home")).toBeFocused();
+    await expect(mark(page)).toHaveAttribute("d", S_PATH);
+    await page.keyboard.press("Tab");
+    await expect(item(page, "About")).toBeFocused();
+    await expect(mark(page)).toHaveAttribute("d", M_PATH);
+  });
+
+  test("arrows move focus along the bar, Home and End go to the ends", async ({ page }) => {
+    await page.goto("/");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(item(page, "Home")).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(item(page, "About")).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(item(page, "Work")).toBeFocused();
+    await page.keyboard.press("ArrowLeft");
+    await expect(item(page, "About")).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(item(page, "Contact")).toBeFocused();
+    await page.keyboard.press("Home");
+    await expect(item(page, "Home")).toBeFocused();
+    await expect.poll(async () => (await box(lens(page))).x).toBe((await box(item(page, "Home"))).x);
+    await page.keyboard.press("End");
+    await expect.poll(async () => (await box(lens(page))).x).toBe((await box(item(page, "Contact"))).x);
+  });
+
+  test("Esc closes an opened pill and puts focus back on the chevron that opened it", async ({ page }) => {
+    await page.goto("/");
+    await scrollToSection(page, "about");
+    await page.mouse.move(700, 500);
+    await expect(nav(page)).toHaveAttribute("data-state", "pill");
+    const chevron = nav(page).getByRole("button", { name: "Open navigation" });
+    await chevron.focus();
+    await page.keyboard.press("Enter");
+    await expect(nav(page)).toHaveAttribute("data-state", "bar");
+    await expect(item(page, "About")).toBeFocused();
+
+    await page.keyboard.press("Escape");
+    await expect(nav(page)).toHaveAttribute("data-state", "pill");
+    await expect(chevron).toBeFocused();
+  });
+
+  test("the theme switch cross-fades through a view transition, and lands on the other theme", async ({ page }) => {
+    await page.addInitScript(() => {
+      const start = document.startViewTransition?.bind(document);
+      (window as unknown as { __transitions: number }).__transitions = 0;
+      if (start) document.startViewTransition = ((cb: () => void) => {
+        (window as unknown as { __transitions: number }).__transitions += 1;
+        return start(cb);
+      }) as typeof document.startViewTransition;
+    });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Switch to light theme" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await expect(page.getByRole("button", { name: "Switch to dark theme" })).toBeVisible();
+    await expect(page.locator("html")).not.toHaveAttribute("data-transition");
+    expect(await page.evaluate(() => (window as unknown as { __transitions: number }).__transitions)).toBe(1);
+    await page.getByRole("button", { name: "Switch to dark theme" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  });
+});
+
+test.describe("375, full motion", () => {
+  test.use({ viewport: { width: 375, height: 812 }, colorScheme: "dark" });
+
+  test("the bottom bar hides after scrolling down and returns after scrolling up", async ({ page }) => {
+    await page.goto("/");
+    const rest = await box(nav(page));
+    expect(rest.y).toBe(812 - 24 - 56);
+
+    await page.mouse.move(180, 400);
+    await page.mouse.wheel(0, 900);
+    await expect.poll(async () => (await box(nav(page))).y).toBeGreaterThan(812);
+    await page.mouse.wheel(0, -300);
+    await expect.poll(async () => (await box(nav(page))).y).toBe(rest.y);
+  });
+
+  test("it is shown at the top of the page and while focus is inside it", async ({ page }) => {
+    await page.goto("/");
+    await page.mouse.move(180, 400);
+    await page.mouse.wheel(0, 900);
+    await expect.poll(async () => (await box(nav(page))).y).toBeGreaterThan(812);
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(item(page, "Home")).toBeFocused();
+    await expect.poll(async () => (await box(nav(page))).y).toBe(812 - 24 - 56);
+  });
+});
+
+test.describe("reduced motion", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, colorScheme: "dark", reducedMotion: "reduce" });
+
+  test("every state lands at once: no morph, no bend, no lens travel", async ({ page }) => {
+    await page.goto("/");
+    await item(page, "Contact").hover();
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    expect(await box(lens(page))).toEqual(await box(item(page, "Contact")));
+    await item(page, "Home").hover();
+    await expect(mark(page)).toHaveAttribute("d", M_PATH);
+
+    await page.mouse.move(700, 500);
+    await scrollToSection(page, "about");
+    await expect(nav(page)).toHaveAttribute("data-state", "pill");
+    expect(await nav(page).getAttribute("data-morphing")).toBeNull();
+    expect((await box(nav(page))).h).toBe(40);
+  });
+
+  test("the theme switches at once, with no view transition", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Switch to light theme" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await expect(page.locator("html")).not.toHaveAttribute("data-transition");
+  });
+});

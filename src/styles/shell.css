@@ -27,3 +27,11 @@
     inset 0 0 0 1px var(--frost-edge),
     var(--lens-drop);
 }
+
+/* The theme switch: a cross-fade of the page at duration-base on ease-standard (route transitions, at duration-slow, will name their own). */
+[data-transition="theme"]::view-transition-group(root),
+[data-transition="theme"]::view-transition-old(root),
+[data-transition="theme"]::view-transition-new(root) {
+  animation-duration: var(--duration-base);
+  animation-timing-function: var(--ease-standard);
+}

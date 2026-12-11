@@ -5,7 +5,7 @@
 
 export const WORLD_W = 160;
 export const GRAVITY = 50;
-export const BALL_R = 3.6;
+export const BALL_R = 4;
 export const START = { x: 16, y: BALL_R } as const;
 
 /** Fixed timestep: the result of a shot does not depend on the frame rate. */

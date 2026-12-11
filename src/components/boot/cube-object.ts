@@ -12,6 +12,7 @@ import {
   type Texture,
 } from "three";
 import { LEGACY_LIGHT_SCALE, setRaw, stripOutputEncoding } from "./colour";
+import { KEY_DIRECTION, lightLevels, type LightLevels } from "./lighting";
 import type { Rig } from "./rig";
 import { cubieMatrix } from "./transforms";
 
@@ -35,8 +36,8 @@ export interface FaceTexture {
 const CUBIE_EDGE = 0.96;
 /** Each front cubie maps its own cell of the face, inset by this share of the cell. */
 const CELL_INSET = 0.02;
-const AMBIENT = 0.5;
-const KEY = 0.95;
+/** How far out the key stands along its direction. A directional light uses only the direction. */
+const KEY_DISTANCE = 7;
 
 /**
  * Every colour goes through the shader as the raw numbers the prototype used,
@@ -65,8 +66,9 @@ export class BootCube {
   private readonly stoneMaterial: MeshStandardMaterial;
   private readonly seamMaterial: MeshBasicMaterial;
   private readonly markMaterial: MeshStandardMaterial;
-  private readonly ambient = new AmbientLight(0xffffff, AMBIENT * LEGACY_LIGHT_SCALE);
-  private readonly key = new DirectionalLight(0xffffff, KEY * LEGACY_LIGHT_SCALE);
+  private readonly levels: LightLevels;
+  private readonly ambient: AmbientLight;
+  private readonly key: DirectionalLight;
   private readonly stone = setRaw(new Color(), "#000");
   private readonly seam = setRaw(new Color(), "#000");
   private readonly ground = setRaw(new Color(), "#000");
@@ -76,6 +78,9 @@ export class BootCube {
 
   constructor(palette: CubePalette, face: FaceTexture) {
     this.face = face;
+    this.levels = lightLevels(palette.ground);
+    this.ambient = new AmbientLight(0xffffff, this.levels.ambient * LEGACY_LIGHT_SCALE);
+    this.key = new DirectionalLight(0xffffff, this.levels.key * LEGACY_LIGHT_SCALE);
     setRaw(this.stone, palette.stone);
     setRaw(this.seam, palette.seam);
     setRaw(this.ground, palette.ground);
@@ -125,7 +130,7 @@ export class BootCube {
       }
     }
 
-    this.key.position.set(-2.2, 3, 6);
+    this.key.position.set(KEY_DIRECTION[0] * KEY_DISTANCE, KEY_DIRECTION[1] * KEY_DISTANCE, KEY_DIRECTION[2] * KEY_DISTANCE);
     this.root.add(this.ambient, this.key, this.cubeGroup);
   }
 
@@ -151,8 +156,8 @@ export class BootCube {
     const t = pose.enter;
     const seamToStone = Math.min(1, t * 2);
     this.seamMaterial.color.copy(this.seam).lerp(this.stone, seamToStone).lerp(this.ground, t);
-    this.ambient.intensity = AMBIENT * LEGACY_LIGHT_SCALE * (1 - t);
-    this.key.intensity = KEY * LEGACY_LIGHT_SCALE * (1 - t);
+    this.ambient.intensity = this.levels.ambient * LEGACY_LIGHT_SCALE * (1 - t);
+    this.key.intensity = this.levels.key * LEGACY_LIGHT_SCALE * (1 - t);
     this.stoneMaterial.emissive.copy(this.black).lerp(this.ground, t);
     this.markMaterial.emissive.copy(this.black).lerp(this.ground, t);
 

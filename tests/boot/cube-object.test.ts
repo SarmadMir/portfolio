@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { rawRgb, LEGACY_LIGHT_SCALE } from "@/components/boot/colour";
 import { BootCube, type CubePalette } from "@/components/boot/cube-object";
 import { START_ROT, cameraPlan } from "@/components/boot/framing";
+import { KEY_DIRECTION, LIGHT_LEVELS } from "@/components/boot/lighting";
 import { applyMove } from "@/components/boot/model";
 import { advanceRig, createRig } from "@/components/boot/rig";
 
@@ -88,12 +89,22 @@ describe("the cube", () => {
     expect(centre.geometry.attributes.uv.getY(16)).toBeCloseTo(1 - (1 + 0.02) / 3, 6);
   });
 
-  it("lights it with ambient 0.5 and one key at 0.95 from the upper left, scaled for 0.182", () => {
+  it("lights it with white light: an ambient and one key on the carved face, at the theme's levels, scaled for 0.182", () => {
     const { cube } = make();
     const { ambient, key } = lights(cube);
-    expect(ambient.intensity).toBeCloseTo(0.5 * LEGACY_LIGHT_SCALE, 9);
-    expect(key.intensity).toBeCloseTo(0.95 * LEGACY_LIGHT_SCALE, 9);
-    expect(key.position.toArray()).toEqual([-2.2, 3, 6]);
+    expect(ambient.color.getHex()).toBe(0xffffff);
+    expect(key.color.getHex()).toBe(0xffffff);
+    expect(ambient.intensity).toBeCloseTo(LIGHT_LEVELS.dark.ambient * LEGACY_LIGHT_SCALE, 9);
+    expect(key.intensity).toBeCloseTo(LIGHT_LEVELS.dark.key * LEGACY_LIGHT_SCALE, 9);
+    // A directional light aims at the origin: only the direction it stands in counts.
+    const direction = key.position.clone().normalize().toArray();
+    direction.forEach((value, axis) => expect(value).toBeCloseTo(KEY_DIRECTION[axis], 9));
+    expect(key.target.position.toArray()).toEqual([0, 0, 0]);
+
+    // On limestone, the light theme's levels.
+    const limestone = lights(new BootCube({ ...palette, ground: "#ebe7e0", stone: "#d6d1c8" }, { texture: new Texture(), repaint: vi.fn() }));
+    expect(limestone.key.intensity).toBeCloseTo(LIGHT_LEVELS.light.key * LEGACY_LIGHT_SCALE, 9);
+    expect(limestone.ambient.intensity).toBeCloseTo(LIGHT_LEVELS.light.ambient * LEGACY_LIGHT_SCALE, 9);
   });
 });
 
@@ -183,7 +194,7 @@ describe("drawing a frame", () => {
     const ground = rawRgb(palette.ground);
     expect(seam.color.r).toBeCloseTo(stone[0] + (ground[0] - stone[0]) * 0.5, 6);
     const { ambient } = lights(cube);
-    expect(ambient.intensity).toBeCloseTo(0.5 * LEGACY_LIGHT_SCALE * 0.5, 9);
+    expect(ambient.intensity).toBeCloseTo(LIGHT_LEVELS.dark.ambient * LEGACY_LIGHT_SCALE * 0.5, 9);
   });
 });
 

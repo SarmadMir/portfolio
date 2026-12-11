@@ -5,6 +5,18 @@ import { chooseMove } from "@/components/play/chess/opponent";
 
 const blackToMove = (fen: string) => new Chess(fen);
 
+/** mulberry32: a small seeded random source, so a test can fix the opponent's choices. */
+function seeded(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 describe("squares", () => {
   it("names the corners with white at the bottom", () => {
     expect(squareName(0)).toBe("a8");
@@ -68,7 +80,51 @@ describe("chooseMove", () => {
     expect(first).not.toBeNull();
     expect(legal).toContain(first?.san);
     expect(again?.san).toBe(first?.san);
-    expect(chooseMove(game, () => 0)?.san).toBe(legal[0]);
+  });
+
+  it("does not move a piece to a square where it is taken for less", () => {
+    // Qxd4 would win a pawn and lose the queen to the e3 pawn.
+    const game = blackToMove("3qk3/8/8/8/3P4/4P3/8/4K3 b - - 0 1");
+    for (const seed of [0, 0.25, 0.5, 0.75, 0.99]) {
+      expect(chooseMove(game, () => seed)?.san).not.toBe("Qxd4+");
+      expect(chooseMove(game, () => seed)?.san).not.toBe("Qxd4");
+    }
+  });
+
+  it("still takes a defended pawn with a pawn (an even trade of pawns is not a loss)", () => {
+    const game = blackToMove("4k3/8/8/3p4/4P3/8/8/4K3 b - - 0 1");
+    expect(chooseMove(game, () => 0)?.san).toBe("dxe4");
+  });
+
+  it("develops pieces and takes the centre early instead of pushing a rook pawn", () => {
+    const game = blackToMove("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1");
+    for (let i = 0; i < 40; i++) {
+      const move = chooseMove(game, seeded(i + 1))!;
+      expect(["a", "h"]).not.toContain(move.from[0]);
+      expect(["p", "n", "b"]).toContain(move.piece);
+    }
+  });
+
+  it("is deterministic under a seed and varies between seeds", () => {
+    const game = blackToMove("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1");
+    const run = (seed: number) => chooseMove(game, seeded(seed))?.san;
+    expect(run(7)).toBe(run(7));
+    const distinct = new Set(Array.from({ length: 40 }, (_, i) => run(i + 1)));
+    expect(distinct.size).toBeGreaterThan(1);
+  });
+
+  it("answers well inside a frame's budget", () => {
+    const positions = [
+      "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1",
+      "r1bq1rk1/pp2bppp/2n1pn2/2pp4/3P1B2/2PBPN2/PP1N1PPP/R2QK2R b KQ - 0 8",
+      "r2q1rk1/pp1bbppp/2n1pn2/2pp2B1/3P4/2PBPN2/PPQN1PPP/R3K2R b KQ - 0 9",
+    ];
+    const start = performance.now();
+    const rounds = 10;
+    for (let i = 0; i < rounds; i++) for (const fen of positions) chooseMove(new Chess(fen), seeded(i));
+    const each = (performance.now() - start) / (rounds * positions.length);
+    // One frame is 16 ms; the bound is generous so a slow CI runner does not flake.
+    expect(each).toBeLessThan(50);
   });
 
   it("returns null when there is no move", () => {

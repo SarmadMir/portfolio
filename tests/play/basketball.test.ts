@@ -124,6 +124,32 @@ describe("rim and board", () => {
   });
 });
 
+describe("backboard from behind", () => {
+  it("is solid from the back: the keyboard shot that clears the top and returns off the wall does not score", () => {
+    // Default angle 50, ArrowUp three times (0.88 to 1.00), then Space.
+    const aim = aimFromKeys(50, 0.88 + 3 * 0.04);
+    const game = createGame();
+    shoot(game, aim.vx, aim.vy);
+    let made = 0;
+    let crossedBack = false;
+    for (let i = 0; i < 12 / STEP; i++) {
+      const before = game.ball.x;
+      if (stepGame(game, STEP).made) made += 1;
+      if (before - BALL_R >= BOARD.x && game.ball.x - BALL_R < BOARD.x && game.ball.y > BOARD.y0 && game.ball.y < BOARD.y1) crossedBack = true;
+      if (game.phase !== "flight") break;
+    }
+    expect(crossedBack).toBe(false);
+    expect(made).toBe(0);
+  });
+
+  it("bounces a ball that arrives from behind, moving left, back the way it came", () => {
+    const game = airborne(BOARD.x + BALL_R + 1, (BOARD.y0 + BOARD.y1) / 2, -40, 0);
+    run(game, 1, (g) => g.ball.vx > 0);
+    expect(game.ball.vx).toBeGreaterThan(0);
+    expect(game.ball.x - BALL_R).toBeGreaterThanOrEqual(BOARD.x - 1e-9);
+  });
+});
+
 describe("floor", () => {
   it("comes to rest, reports it once, then returns to the start", () => {
     const game = airborne(60, 30, 20, 0);

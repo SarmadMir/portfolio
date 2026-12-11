@@ -3,6 +3,8 @@
 import { Chess as Rules } from "chess.js";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useReducedMotion } from "@/lib/motion/useReducedMotion";
+import type { GameProps } from "../GameSlot";
+import { describeMove } from "./announce";
 import { applyMove, focusReducer, indexOfSquare, SIZE, squareName, startPosition } from "./board";
 import { chooseMove } from "./opponent";
 import { Piece, pieceName } from "./pieces";
@@ -15,11 +17,12 @@ const REPLY_MS = 480;
  * state (a FEN plus the pieces and the last move), and rules come from a
  * fresh chess.js instance built where they are needed, never mutated.
  */
-export default function Chess() {
+export default function Chess({ started, onLive }: GameProps) {
   const reduced = useReducedMotion();
-  const [started, setStarted] = useState(false);
   const [position, setPosition] = useState(startPosition);
   const [selected, setSelected] = useState<number | null>(null);
+  /** What to say before the turn line: Black's reply in words, or that a move was refused. Cleared by the next action. */
+  const [notice, setNotice] = useState<string | null>(null);
   const [focus, setFocus] = useState(() => indexOfSquare("e2"));
   const squares = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -49,18 +52,24 @@ export default function Chess() {
     if (!thinking) return;
     const timer = setTimeout(() => {
       const move = chooseMove(new Rules(position.fen), Math.random);
-      if (move) setPosition(applyMove(position, move));
+      if (move) {
+        setPosition(applyMove(position, move));
+        setNotice(describeMove(move));
+      }
     }, REPLY_MS);
     return () => clearTimeout(timer);
   }, [thinking, position]);
 
   // After Play, the keyboard starts on e2.
   useEffect(() => {
-    if (started) squares.current[indexOfSquare("e2")]?.focus();
-  }, [started]);
+    if (!started) return;
+    squares.current[indexOfSquare("e2")]?.focus();
+    onLive();
+  }, [started, onLive]);
 
   const choose = (index: number) => {
     if (!yourTurn) return;
+    setNotice(null);
     if (selected !== null && targets.has(index)) {
       const move = game.moves({ square: squareName(selected), verbose: true }).find((m) => m.to === squareName(index));
       if (move) {
@@ -71,18 +80,23 @@ export default function Chess() {
       return;
     }
     const piece = byIndex.get(index);
-    setSelected(piece?.color === "w" && index !== selected ? index : null);
+    const own = piece?.color === "w";
+    // A piece is chosen and the square is neither one of its moves nor another of your pieces.
+    if (selected !== null && index !== selected && !own) setNotice("That move is not allowed.");
+    setSelected(own && index !== selected ? index : null);
   };
 
   const reset = () => {
     setPosition(startPosition());
     setSelected(null);
+    setNotice(null);
     setFocus(indexOfSquare("e2"));
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape") {
       setSelected(null);
+      setNotice(null);
       return;
     }
     const next = focusReducer(focus, event.key);
@@ -92,17 +106,16 @@ export default function Chess() {
     squares.current[next]?.focus();
   };
 
+  const lead = notice ? `${notice} ` : "";
   const status = !started
     ? "Press Play to start"
     : game.isCheckmate()
-      ? `Checkmate. ${game.turn() === "b" ? "White" : "Black"} wins.`
+      ? `${lead}Checkmate. ${game.turn() === "b" ? "White" : "Black"} wins.`
       : over
-        ? "Draw."
-        : game.inCheck()
-          ? "Check"
-          : thinking
-            ? "Black is thinking"
-            : "Your move";
+        ? `${lead}Draw.`
+        : thinking
+          ? "Black is thinking"
+          : `${lead}${game.inCheck() ? "Check. " : ""}Your move.`;
 
   const label = (index: number) => {
     const piece = byIndex.get(index);
@@ -172,13 +185,6 @@ export default function Chess() {
           })}
         </div>
 
-        {!started && (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <button type="button" className="btn btn-primary min-h-12" onClick={() => setStarted(true)}>
-              Play
-            </button>
-          </div>
-        )}
       </div>
 
       <div className="mt-3 flex items-center justify-between gap-4">

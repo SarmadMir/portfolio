@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "@/lib/motion/useReducedMotion";
+import type { GameProps } from "../GameSlot";
 import { drawScene, makeView, toWorld, type Palette, type Scene } from "./draw";
 import {
   MIN_SPEED,
@@ -41,6 +42,11 @@ function readPalette(): Palette {
   return { lineStrong: read("--line-strong"), ink: read("--ink"), ink2: read("--ink-2"), accentText: read("--accent-text") };
 }
 
+/** The net's ring swings out and settles: a decaying sine over progress 0 to 1. */
+function netSwing(progress: number): number {
+  return Math.sin(progress * Math.PI * 4) * (1 - progress) * 2.4;
+}
+
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /**
@@ -48,9 +54,13 @@ const pad = (n: number) => String(n).padStart(2, "0");
  * after that the loop runs only while the tab is visible and the stage is on screen.
  * The mutable game lives inside the effect; React hears only about results.
  */
-export default function Basketball() {
+export default function Basketball({ started, onLive }: GameProps) {
   const reduced = useReducedMotion();
-  const [started, setStarted] = useState(false);
+  // Read inside the game's loop, so a change of the preference never rebuilds the game or its tally.
+  const reducedRef = useRef(reduced);
+  useEffect(() => {
+    reducedRef.current = reduced;
+  }, [reduced]);
   const [score, setScore] = useState<Score>({ made: 0, shots: 0 });
   const [announcement, setAnnouncement] = useState("");
   const stageRef = useRef<HTMLDivElement>(null);
@@ -67,7 +77,7 @@ export default function Basketball() {
     let view = makeView(stage.clientWidth || 1, stage.clientHeight || 1);
     const game = started ? createGame() : null;
     const aim = { angleDeg: DEFAULT_ANGLE, power: DEFAULT_POWER, keys: false, drag: null as Aim | null, dragging: false };
-    const fx = { flashUntil: 0, spin: 0.5 };
+    const fx = { flashUntil: 0, spin: 0 };
     const tally = { made: 0, shots: 0 };
 
     const currentAim = (): Aim | null => {
@@ -82,8 +92,9 @@ export default function Basketball() {
         ball: game ? game.ball : START,
         spin: fx.spin,
         preview: shown ? previewArc(START, shown.vx, shown.vy, PREVIEW_POINTS, PREVIEW_STEP) : null,
-        // Reduced motion: the accent holds for the 480 ms and then goes, with no fade.
-        flash: left > 0 ? (reduced ? 1 : left / FLASH_MS) : 0,
+        // Reduced motion: the accent holds for the 480 ms and then goes, with no fade and no swing.
+        flash: left > 0 ? (reducedRef.current ? 1 : left / FLASH_MS) : 0,
+        swing: left > 0 && !reducedRef.current ? netSwing(1 - left / FLASH_MS) : 0,
       };
       drawScene(ctx, view, scene, palette);
     };
@@ -175,6 +186,8 @@ export default function Basketball() {
 
     const onKeyDown = (event: KeyboardEvent) => {
       const key = event.key;
+      // Browser and system shortcuts (Cmd+R reloads) are not the game's.
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (key === "r" || key === "R") {
         event.preventDefault();
         reset();
@@ -214,7 +227,7 @@ export default function Basketball() {
       last = now;
       const wasFlying = game!.phase === "flight";
       const events = advance(game!, dt);
-      if (wasFlying && !reduced) fx.spin += (game!.ball.vx / 3) * dt;
+      if (wasFlying && !reducedRef.current) fx.spin += (game!.ball.vx / 3) * dt;
       if (events.made) {
         tally.made += 1;
         fx.flashUntil = now + FLASH_MS;
@@ -260,31 +273,25 @@ export default function Basketball() {
       themeObserver.disconnect();
       controlRef.current = null;
     };
-  }, [started, reduced]);
+  }, [started]);
 
   // After Play the canvas takes focus so the keyboard path works at once.
   useEffect(() => {
-    if (started) canvasRef.current?.focus({ preventScroll: true });
-  }, [started]);
+    if (!started) return;
+    canvasRef.current?.focus({ preventScroll: true });
+    onLive();
+  }, [started, onLive]);
 
   return (
     <div>
       <div ref={stageRef} className={`stone relative aspect-4/5 w-full overflow-hidden rounded-md ring-line [--stone:var(--surface-2)] md:aspect-video ${started ? "touch-none" : ""}`}>
         <canvas
           ref={canvasRef}
-          role="img"
+          role="application"
           aria-label={ARIA_LABEL}
           tabIndex={started ? 0 : undefined}
-          className="absolute inset-0 size-full touch-none"
+          className="absolute inset-0 size-full touch-none focus-visible:-outline-offset-2"
         />
-        {started ? null : (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4 text-center">
-            <button type="button" className="btn btn-primary min-h-12" onClick={() => setStarted(true)}>
-              Play
-            </button>
-            <p className="type-small text-ink-2">Drag back and release. Or arrow keys and space.</p>
-          </div>
-        )}
       </div>
       <div className="mt-3 flex items-center justify-between gap-4">
         <p className="type-label tabular-nums text-ink-2">

@@ -517,3 +517,37 @@ test.describe("Work at 1920, motion on", () => {
     await expect.poll(async () => (await rect(page, '[data-window="tabdeep"]')).right).toBe(content.right);
   });
 });
+
+/** Waits until the page has stopped scrolling (a taskbar link glides there). */
+async function scrolled(page: Page) {
+  let last = -1;
+  await expect(async () => {
+    const now = await scrollY(page);
+    const steady = now === last;
+    last = now;
+    expect(steady).toBe(true);
+  }).toPass({ timeout: 10_000, intervals: [300] });
+}
+
+for (const [width, height] of [
+  [1024, 768],
+  [1440, 900],
+] as const) {
+  test.describe(`${width}, the taskbar's links`, () => {
+    test.use({ viewport: { width, height }, colorScheme: "dark" });
+
+    for (const name of ["About", "Play", "Contact"]) {
+      test(`${name}: its heading lands fully below the pill`, async ({ page }) => {
+        await page.goto("/");
+        await expect(page.locator("#work")).toHaveAttribute("data-current", "input2pdf");
+        await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name, exact: true }).click();
+        await scrolled(page);
+        const { title, pill } = await page.evaluate((id) => ({
+          title: document.getElementById(`${id}-title`)!.getBoundingClientRect().top,
+          pill: document.querySelector("[data-taskbar]")!.getBoundingClientRect().bottom,
+        }), name.toLowerCase());
+        expect(title).toBeGreaterThanOrEqual(pill + 16);
+      });
+    }
+  });
+}

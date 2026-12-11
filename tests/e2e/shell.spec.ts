@@ -210,6 +210,21 @@ test.describe("375", () => {
  * 24px over anything that can be pressed. The system cursor is never taken away.
  */
 const dot = (page: Page) => page.locator("[data-cursor]");
+/**
+ * Puts the mouse on the page at x, y once the dot is listening. A move made
+ * before the page has hydrated reaches no listener (a slow machine is still
+ * hydrating when the HTML is up), and a visitor's mouse keeps moving, so this
+ * nudges it until the dot answers.
+ */
+const mouseOnPage = async (page: Page, x: number, y: number) => {
+  let nudge = 0;
+  await expect(async () => {
+    nudge += 1;
+    await page.mouse.move(x, y + (nudge % 2));
+    await expect(dot(page)).not.toHaveAttribute("data-cursor", "hidden", { timeout: 250 });
+  }).toPass({ timeout: 15_000 });
+  await page.mouse.move(x, y);
+};
 const centre = async (locator: Locator) => {
   const rect = await locator.boundingBox();
   if (!rect) throw new Error("no box");
@@ -223,7 +238,7 @@ test.describe("the cursor's dot: 1440, a mouse", () => {
     await page.goto("/");
     await expect(dot(page)).toHaveAttribute("data-cursor", "hidden");
     expect(await style(dot(page), "opacity")).toBe("0");
-    await page.mouse.move(900, 500);
+    await mouseOnPage(page, 900, 500);
     await expect(dot(page)).toHaveAttribute("data-cursor", "rest");
     await expect.poll(async () => (await centre(dot(page))).x).toBeCloseTo(900, 0);
     expect((await centre(dot(page))).y).toBeCloseTo(500, 0);
@@ -239,6 +254,7 @@ test.describe("the cursor's dot: 1440, a mouse", () => {
   test("grows to 24px over a link and comes back to 8px off it", async ({ page }) => {
     await page.goto("/");
     const work = page.locator("#top").getByRole("link", { name: "Work" });
+    await mouseOnPage(page, 900, 500);
     await work.hover();
     await expect(dot(page)).toHaveAttribute("data-cursor", "over");
     await expect.poll(async () => Math.round((await centre(dot(page))).w)).toBe(24);
@@ -249,7 +265,7 @@ test.describe("the cursor's dot: 1440, a mouse", () => {
 
   test("leaves where text is typed", async ({ page }) => {
     await page.goto("/");
-    await page.mouse.move(900, 500);
+    await mouseOnPage(page, 900, 500);
     await expect(dot(page)).toHaveAttribute("data-cursor", "rest");
     await page.getByLabel("Name").hover();
     await expect(dot(page)).toHaveAttribute("data-cursor", "away");
@@ -258,7 +274,7 @@ test.describe("the cursor's dot: 1440, a mouse", () => {
 
   test("goes when the pointer leaves the page", async ({ page }) => {
     await page.goto("/");
-    await page.mouse.move(900, 500);
+    await mouseOnPage(page, 900, 500);
     await expect(dot(page)).toHaveAttribute("data-cursor", "rest");
     await page.evaluate(() => document.documentElement.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse" })));
     await expect(dot(page)).toHaveAttribute("data-cursor", "hidden");

@@ -128,8 +128,12 @@ export function Field() {
 
   const data = useMemo(() => (layoutKey ? buildField(JSON.parse(layoutKey) as FieldLayout) : null), [layoutKey]);
 
+  // The field is the home page's. The stage is the whole app's, so when this page goes (or is hidden
+  // by a navigation, which keeps it mounted but runs this cleanup) the particles go with it.
   useEffect(() => {
-    if (data) stage.set({ field: data });
+    if (!data) return;
+    stage.set({ field: data });
+    return () => stage.set({ field: null });
   }, [data]);
 
   useEffect(() => {

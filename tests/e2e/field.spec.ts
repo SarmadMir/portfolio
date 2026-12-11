@@ -181,3 +181,24 @@ for (const frame of [
     });
   });
 }
+
+test.describe("the field belongs to the home page", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, colorScheme: "dark" });
+
+  test("it leaves the stage when the home page is hidden: Home from the lab, then Back", async ({ page }) => {
+    await page.goto("/lab");
+    await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Home" }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.locator(READY)).toHaveCount(1, { timeout: 15_000 });
+    // The home page's particles are drawn.
+    const hide = "* { visibility: hidden !important } canvas[data-stage] { visibility: visible !important }";
+    const style = await page.addStyleTag({ content: hide });
+    await expect.poll(async () => (await fieldPixels(page)).anywhere, { timeout: 10_000 }).toBeGreaterThan(100);
+    await style.evaluate((element) => (element as Element).remove());
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/lab$/);
+    await page.addStyleTag({ content: hide });
+    await expect.poll(async () => (await fieldPixels(page)).anywhere, { timeout: 10_000 }).toBe(0);
+  });
+});

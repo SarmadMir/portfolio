@@ -10,8 +10,8 @@ import { site } from "@/config/site";
 const labDir = resolve(process.cwd(), "src/app/lab");
 
 describe("lab slots", () => {
-  it("are cube, field, lens and fold", () => {
-    expect(LAB_SLOTS.map((slot) => slot.slug)).toEqual(["cube", "field", "lens", "fold"]);
+  it("are just the cube", () => {
+    expect(LAB_SLOTS.map((slot) => slot.slug)).toEqual(["cube"]);
   });
 
   it("each have a route; the lab's only other route is the token reference", () => {

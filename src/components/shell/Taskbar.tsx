@@ -88,7 +88,7 @@ function dockGhost(dock: { eyebrow: string | null; title: string }): HTMLElement
  * Motion lives in effects and handlers, written to the elements and never
  * through React state: the lens travels between items, the bar and the pill
  * morph with Flip, the docked title swaps, the Home mark bends, and the bottom
- * bar hides while the page moves down. Under reduced motion every one of them
+ * bar (with the theme control) hides while the page moves down. Under reduced motion every one of them
  * lands on its end state.
  */
 export function Taskbar() {
@@ -258,10 +258,13 @@ export function Taskbar() {
     return () => observer.disconnect();
   }, [placeLens]);
 
-  // ── the bottom bar hides while the page moves down ──
+  // ── the bottom bar hides while the page moves down, and the theme control with it ──
   useEffect(() => {
     const bar = nav.current;
     if (!bar || reduced) return;
+    // The theme control sits at the top right on its own (ThemeControl.tsx); on the small frame it leaves upwards as the bar leaves downwards.
+    const control = document.querySelector<HTMLElement>("[data-theme-control]");
+    const riders = control ? [bar, control] : [bar];
     const wide = window.matchMedia(WIDE_QUERY);
     let shown = true;
     let lastY = window.scrollY;
@@ -269,9 +272,12 @@ export function Taskbar() {
       if (next === shown) return;
       shown = next;
       const motion = shellMotion();
+      const tween = { duration: motion.base, ease: motion.standard, overwrite: true, clearProps: next ? "transform" : "" };
       const away = bar.offsetHeight + parseFloat(getComputedStyle(bar).bottom) + 4;
-      gsap.to(bar, { y: next ? 0 : away, duration: motion.base, ease: motion.standard, overwrite: true, clearProps: next ? "transform" : "" });
+      gsap.to(bar, { ...tween, y: next ? 0 : away });
+      if (control) gsap.to(control, { ...tween, y: next ? 0 : -(control.offsetHeight + parseFloat(getComputedStyle(control).top) + 4) });
     };
+    const focusInside = () => riders.some((rider) => rider.matches(":focus-visible") || rider.querySelector(":focus-visible") !== null);
     const onScroll = () => {
       const y = window.scrollY;
       if (wide.matches) {
@@ -279,7 +285,7 @@ export function Taskbar() {
         return;
       }
       const max = document.documentElement.scrollHeight - window.innerHeight;
-      show(smallBarShown({ shown, y, lastY, max, focusInside: bar.querySelector(":focus-visible") !== null }));
+      show(smallBarShown({ shown, y, lastY, max, focusInside: focusInside() }));
       lastY = y;
     };
     const onFocus = (event: Event) => {
@@ -288,17 +294,19 @@ export function Taskbar() {
     const onFrame = () => {
       if (wide.matches && !shown) {
         shown = true;
-        gsap.set(bar, { clearProps: "transform" });
+        gsap.set(riders, { clearProps: "transform" });
       }
     };
     window.addEventListener("scroll", onScroll, { passive: true });
-    bar.addEventListener("focusin", onFocus);
+    for (const rider of riders) rider.addEventListener("focusin", onFocus);
     wide.addEventListener("change", onFrame);
     return () => {
       window.removeEventListener("scroll", onScroll);
-      bar.removeEventListener("focusin", onFocus);
+      for (const rider of riders) rider.removeEventListener("focusin", onFocus);
       wide.removeEventListener("change", onFrame);
-      gsap.killTweensOf(bar, "y");
+      gsap.killTweensOf(riders, "y");
+      // Whatever comes next (reduced motion, another page) starts from both in place.
+      gsap.set(riders, { clearProps: "transform" });
     };
   }, [reduced]);
 

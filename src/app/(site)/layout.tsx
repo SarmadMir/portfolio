@@ -6,7 +6,7 @@ import { ThemeControl } from "@/components/shell/ThemeControl";
 
 /**
  * The site's shell: the skip link, the boot (a veil over the page on a first visit), the field behind everything, the taskbar,
- * the theme control at the top of the page, then the page, and the cursor's dot over all of it. The lab sits outside this group and has none of it.
+ * the theme control at the top right of the screen, then the page, and the cursor's dot over all of it. The lab sits outside this group and has none of it.
  */
 export default function SiteLayout({ children }: LayoutProps<"/">) {
   return (

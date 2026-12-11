@@ -279,6 +279,43 @@ test.describe("375, full motion", () => {
     await expect.poll(async () => (await box(nav(page))).y).toBe(rest.y);
   });
 
+  test("the theme control goes with the bar: up out of view while the page moves down, back with it", async ({ page }) => {
+    await page.goto("/");
+    const control = page.getByRole("button", { name: "Switch to light theme" });
+    const rest = await box(control);
+    expect(rest.y).toBe(12);
+
+    await page.mouse.move(180, 400);
+    await page.mouse.wheel(0, 900);
+    await expect.poll(async () => (await box(control)).y + rest.h).toBeLessThanOrEqual(0);
+    await page.mouse.wheel(0, -300);
+    await expect.poll(() => box(control)).toEqual(rest);
+  });
+
+  test("the theme control comes back when focus reaches it", async ({ page }) => {
+    await page.goto("/");
+    const control = page.getByRole("button", { name: "Switch to light theme" });
+    await page.mouse.move(180, 400);
+    await page.mouse.wheel(0, 1400);
+    await expect.poll(async () => (await box(control)).y).toBeLessThan(0);
+    // The smooth scroll has come to rest.
+    const scrollY = () => page.evaluate(() => window.scrollY);
+    await expect
+      .poll(async () => {
+        const before = await scrollY();
+        await page.waitForTimeout(150);
+        return (await scrollY()) === before;
+      })
+      .toBe(true);
+    const depth = await scrollY();
+    // By keyboard: the skip link, the bar's five items, then the control.
+    for (let i = 0; i < 7; i += 1) await page.keyboard.press("Tab");
+    await expect(control).toBeFocused();
+    await expect.poll(async () => (await box(control)).y).toBe(12);
+    // It came back to the visitor; the visitor was not taken back to it.
+    expect(await scrollY()).toBe(depth);
+  });
+
   test("it is shown at the top of the page and while focus is inside it", async ({ page }) => {
     await page.goto("/");
     await page.mouse.move(180, 400);

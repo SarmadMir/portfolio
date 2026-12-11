@@ -142,6 +142,21 @@ test.describe("1440, dark", () => {
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   });
 
+  test("the theme control stays where it is at any depth of the page, and switches from there", async ({ page }) => {
+    await page.goto("/");
+    const control = page.getByRole("button", { name: "Switch to light theme" });
+    for (const id of ["about", "play", "contact"]) {
+      await page.evaluate((section) => window.scrollTo(0, document.getElementById(section)!.offsetTop + 200), id);
+      await expect.poll(() => box(control), { message: id }).toEqual({ x: 1440 - 64 - 40, y: 28, w: 40, h: 40 });
+    }
+    const depth = await page.evaluate(() => window.scrollY);
+    await control.focus();
+    await control.press("Enter");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    // Reaching it by keyboard does not take the visitor back to the top.
+    expect(await page.evaluate(() => window.scrollY)).toBe(depth);
+  });
+
   test("every item is reachable by keyboard, starting with a skip link", async ({ page }) => {
     await page.goto("/");
     await page.keyboard.press("Tab");

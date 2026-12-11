@@ -498,3 +498,22 @@ test.describe("reduced motion: the hint", () => {
     await expect(page.locator("[data-work-hint]")).toBeHidden();
   });
 });
+
+test.describe("Work at 1920, motion on", () => {
+  test.use({ viewport: { width: 1920, height: 1080 }, colorScheme: "dark" });
+
+  test("the strip starts on the content's left edge and ends on its right edge", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("#work")).toHaveAttribute("data-current", "input2pdf");
+    const start = await sectionTop(page, "work");
+    const travel = await page.evaluate(() => Number.parseFloat(getComputedStyle(document.getElementById("work")!).getPropertyValue("--work-travel")));
+    const content = await page.evaluate(() => {
+      const box = document.querySelector("#work > div")!.getBoundingClientRect();
+      return { left: Math.round(box.left), right: Math.round(box.right) };
+    });
+    await scrollTo(page, start);
+    await expect.poll(async () => (await rect(page, '[data-window="input2pdf"]')).x).toBe(content.left);
+    await scrollTo(page, start + travel);
+    await expect.poll(async () => (await rect(page, '[data-window="tabdeep"]')).right).toBe(content.right);
+  });
+});

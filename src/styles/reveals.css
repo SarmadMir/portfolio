@@ -1,0 +1,77 @@
+/*
+ * Arrivals (src/components/motion/reveals.ts). While data-reveals is on <html>,
+ * a thing that has not arrived is held back here, and eases in when it is
+ * marked data-revealed: duration-slow on ease-standard, the members of a group
+ * 80ms apart (--reveal-delay, set as the group arrives), a title's letters 30ms
+ * apart (--letter-delay).
+ *
+ * The script sets data-reveals only with motion on, and only after marking
+ * what was already on screen. Without script, or with reduced motion, none of
+ * this applies and everything is simply there.
+ *
+ * Only opacity hides anything: what has not arrived can still be focused and read.
+ * translate and scale are used on their own so they never fight a transform
+ * (the parallax and the card's lean are transforms on the same elements).
+ */
+/* The easing belongs to the arrived state, so being held back is immediate and only arriving moves. */
+html[data-reveals] [data-reveal][data-revealed],
+html[data-reveals] [data-reveal-stagger][data-revealed] > * {
+  transition:
+    opacity var(--duration-slow) var(--ease-standard) var(--reveal-delay, 0ms),
+    translate var(--duration-slow) var(--ease-standard) var(--reveal-delay, 0ms),
+    scale var(--duration-slow) var(--ease-standard) var(--reveal-delay, 0ms);
+}
+
+/*
+ * Text and controls rise space-4. These are !important because GSAP writes
+ * translate, rotate and scale as "none" inline on anything it transforms (the
+ * render and the game windows drift, the card leans), which would otherwise
+ * undo the held-back state on exactly those elements.
+ */
+html[data-reveals] [data-reveal]:not([data-revealed]),
+html[data-reveals] [data-reveal-stagger]:not([data-revealed]) > * {
+  opacity: 0 !important;
+  translate: 0 calc(var(--spacing) * 4) !important;
+}
+
+/* A window opens: it grows the last 4% instead of rising. */
+html[data-reveals] [data-reveal="open"]:not([data-revealed]) {
+  translate: none !important;
+  scale: 0.96 !important;
+}
+
+/* A title waits unseen. As it is marked, the script splits it into its letters, which rise here. */
+html[data-reveals] [data-section-title]:not([data-revealed]) {
+  opacity: 0;
+}
+
+/*
+ * Each letter rises out of its own mask. The mask is a clip and not an
+ * overflow, so the line's baseline and height stay exactly as they were; it
+ * cuts only below the line (with room for descenders) and leaves the sides
+ * and the top open for a letter's overhang.
+ */
+[data-letter-mask] {
+  display: inline-block;
+  clip-path: inset(-0.25em -0.5em -0.12em -0.5em);
+}
+[data-letter] {
+  display: inline-block;
+  animation: letter-rise var(--duration-slow) var(--ease-standard) var(--letter-delay, 0ms) backwards;
+}
+@keyframes letter-rise {
+  from {
+    translate: 0 140%;
+  }
+}
+
+/* The signature is written once, in 1.6s, as the build notes give it. Its path is one unit long (pathLength). */
+html[data-reveals] [data-signature] path {
+  stroke-dasharray: 1;
+}
+html[data-reveals] [data-signature][data-revealed] path {
+  transition: stroke-dashoffset 1.6s var(--ease-standard);
+}
+html[data-reveals] [data-signature]:not([data-revealed]) path {
+  stroke-dashoffset: 1;
+}

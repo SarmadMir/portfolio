@@ -142,6 +142,113 @@ test.describe("1440, motion on", () => {
     expect(await card.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
   });
 
+  test("what is already on screen when the choreography starts is simply there: it never blinks out", async ({ page }) => {
+    // Every frame from the first: the lowest opacity the render and the facts beside it are ever drawn at.
+    await page.addInitScript(() => {
+      const seen = { lowest: 1, frames: 0 };
+      (window as unknown as { __seen: typeof seen }).__seen = seen;
+      const look = () => {
+        for (const element of document.querySelectorAll("[data-render], [data-render] + div > *")) {
+          seen.lowest = Math.min(seen.lowest, Number(getComputedStyle(element).opacity));
+          seen.frames += 1;
+        }
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    // The page opens part-way down, as a reload does: About is on screen before any script runs.
+    await page.goto("/#about");
+    await expect(page.locator("html")).toHaveAttribute("data-reveals", "");
+    await expect(page.locator("[data-render]")).toBeInViewport();
+    await expect(page.locator("[data-render]")).toHaveAttribute("data-revealed", "");
+    const seen = await page.evaluate(() => (window as unknown as { __seen: { lowest: number; frames: number } }).__seen);
+    expect(seen.frames).toBeGreaterThan(10);
+    expect(seen.lowest).toBe(1);
+    // What is further down has not arrived, and will.
+    expect(await page.locator("[data-card]").evaluate((el) => getComputedStyle(el).opacity)).toBe("0");
+  });
+
+  test("arrivals are watched by one observer, not a scroll trigger each: nothing is measured to set them up", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("data-reveals", "");
+    // What has not arrived is held back by the stylesheet alone: nothing has written an opacity on it.
+    const inline = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>("[data-reveal]:not([data-revealed])")].map((element) => element.getAttribute("style") ?? "").filter((style) => /opacity/.test(style)),
+    );
+    expect(inline).toEqual([]);
+    expect(await page.locator("[data-reveal]:not([data-revealed])").count()).toBeGreaterThan(3);
+    // Held back at once, not eased out; and a window that also drifts or leans is still drawn 4% small.
+    const card = page.locator("[data-card]");
+    expect(await card.evaluate((el) => getComputedStyle(el).opacity)).toBe("0");
+    expect(await card.evaluate((el) => getComputedStyle(el).scale)).toBe("0.96");
+    expect(await page.locator("[data-beat='chess'] [data-window]").evaluate((el) => getComputedStyle(el).scale)).toBe("0.96");
+  });
+
+  test("a title's letters rise out of their masks, and then it is plain text again", async ({ page }) => {
+    // Every state the title goes through is recorded in the page: the rise lasts about half a second.
+    await page.addInitScript(() => {
+      const states: { letters: number; label: string | null; text: string }[] = [];
+      (window as unknown as { __title: typeof states }).__title = states;
+      const read = () => {
+        const title = document.querySelector("#contact [data-section-title]");
+        if (!title) return;
+        const state = { letters: title.querySelectorAll("[data-letter]").length, label: title.getAttribute("aria-label"), text: title.textContent ?? "" };
+        if (JSON.stringify(states.at(-1)) !== JSON.stringify(state)) states.push(state);
+      };
+      new MutationObserver(read).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-label"] });
+    });
+    await page.goto("/");
+    const title = page.locator("#contact [data-section-title]");
+    await expect.poll(() => title.evaluate((el) => getComputedStyle(el).opacity)).toBe("0");
+    await scrollTo(page, await sectionTop(page, "contact"));
+    await expect(title).toHaveAttribute("data-revealed", "");
+    await expect.poll(() => title.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+    await expect.poll(() => title.locator("[data-letter]").count(), { timeout: 10_000 }).toBe(0);
+    await expect(title).toHaveText("Contact");
+    await expect(title).not.toHaveAttribute("aria-label", /.*/);
+    await expect(page.locator("#contact").getByRole("heading", { level: 2, name: "Contact" })).toBeVisible();
+
+    const states = await page.evaluate(() => (window as unknown as { __title: { letters: number; label: string | null; text: string }[] }).__title);
+    // While split: seven letters, the same text, and its name kept whole for a reader.
+    expect(states).toContainEqual({ letters: 7, label: "Contact", text: "Contact" });
+    expect(states.at(-1)).toEqual({ letters: 0, label: null, text: "Contact" });
+  });
+
+  test("a title's letters rise from where they are set: nothing shifts when it is whole again", async ({ browser }) => {
+    // Work's title is drawn on a phone, and its W and o are kerned: apart, the o would sit 1.5px to the right.
+    const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
+    await pastBoot(context);
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+      const seen: { split?: number[]; whole?: number[] } = {};
+      (window as unknown as { __work: typeof seen }).__work = seen;
+      new MutationObserver(() => {
+        const title = document.querySelector("#work [data-section-title]");
+        if (!title) return;
+        const masks = [...title.querySelectorAll("[data-letter-mask]")];
+        if (masks.length > 0) {
+          seen.split ??= masks.map((mask) => mask.getBoundingClientRect().left - title.getBoundingClientRect().left);
+        } else if (seen.split && !seen.whole && title.firstChild instanceof Text) {
+          const text = title.firstChild;
+          const range = document.createRange();
+          seen.whole = Array.from(text.data, (_, index) => {
+            range.setStart(text, index);
+            range.setEnd(text, index + 1);
+            return range.getBoundingClientRect().left - title.getBoundingClientRect().left;
+          });
+        }
+      }).observe(document, { subtree: true, childList: true });
+    });
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("data-reveals", "");
+    await page.locator("#work [data-section-title]").scrollIntoViewIfNeeded();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __work: { whole?: number[] } }).__work.whole?.length ?? 0), { timeout: 10_000 }).toBe(4);
+    const { split, whole } = await page.evaluate(() => (window as unknown as { __work: { split: number[]; whole: number[] } }).__work);
+    expect(split).toHaveLength(4);
+    split.forEach((left, index) => expect(Math.abs(left - whole[index]), `letter ${index}`).toBeLessThan(0.1));
+    await context.close();
+  });
+
   test("the signature is written when About is reached", async ({ page }) => {
     await page.goto("/");
     const stroke = page.locator("[data-signature] path");

@@ -40,9 +40,11 @@ export function workTravel(scrollTo: (top: number) => void): () => void {
     return Math.max(0, Math.round(last.offsetLeft + last.offsetWidth - first.offsetLeft - room));
   };
 
+  /** The travel as last measured. Taken when the layout changes (here, and at every refresh), never while the strip moves. */
+  let length = 0;
   let current = -1;
   const draw = (progress: number) => {
-    fieldSignals.travel = progress * distance();
+    fieldSignals.travel = progress * length;
     slots.forEach((slot, index) => {
       slot.style.setProperty("--dim", (SCRIM * (1 - focusOf(progress, index, total))).toFixed(3));
     });
@@ -64,22 +66,26 @@ export function workTravel(scrollTo: (top: number) => void): () => void {
     stage.after(spacer);
     gsap.set(stage, { position: "sticky", top: Number.parseFloat(getComputedStyle(section).paddingTop) });
   }
-  const reserve = () => {
-    if (spacer) spacer.style.height = `${distance()}px`;
+  const measure = () => {
+    length = distance();
+    if (spacer) spacer.style.height = `${length}px`;
+    // The stylesheet works the travel out from viewport units, which run a scrollbar's width short where
+    // a scrollbar takes room. The measured figure replaces it (the same number wherever scrollbars overlay).
+    else section.style.setProperty("--work-travel", `${length}px`);
   };
-  reserve();
+  measure();
 
   const tween = gsap.to(track, {
-    x: () => -distance(),
+    x: () => -length,
     ease: "none",
     scrollTrigger: {
       trigger: section,
       start: "top top",
-      end: () => `+=${distance()}`,
+      end: () => `+=${length}`,
       scrub: true,
       invalidateOnRefresh: true,
       onUpdate: (self) => draw(self.progress),
-      onRefreshInit: reserve,
+      onRefreshInit: measure,
       onRefresh: (self) => {
         fieldSignals.pin = { start: self.start, length: self.end - self.start };
         relayoutField();
@@ -104,6 +110,7 @@ export function workTravel(scrollTo: (top: number) => void): () => void {
   return () => {
     track.removeEventListener("focusin", onFocus);
     spacer?.remove();
+    section.style.removeProperty("--work-travel");
     for (const slot of slots) slot.style.removeProperty("--dim");
     if (bar) bar.style.scale = "";
     if (count) count.textContent = restingCount;

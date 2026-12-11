@@ -160,7 +160,8 @@ test.describe("1440, motion on", () => {
     await page.goto("/#about");
     await expect(page.locator("html")).toHaveAttribute("data-reveals", "");
     await expect(page.locator("[data-render]")).toBeInViewport();
-    await expect(page.locator("[data-render]")).toHaveAttribute("data-revealed", "");
+    // Marked as having been there, which is not an arrival: nothing plays.
+    await expect(page.locator("[data-render]")).toHaveAttribute("data-revealed", "there");
     const seen = await page.evaluate(() => (window as unknown as { __seen: { lowest: number; frames: number } }).__seen);
     expect(seen.frames).toBeGreaterThan(10);
     expect(seen.lowest).toBe(1);
@@ -182,6 +183,94 @@ test.describe("1440, motion on", () => {
     expect(await card.evaluate((el) => getComputedStyle(el).opacity)).toBe("0");
     expect(await card.evaluate((el) => getComputedStyle(el).scale)).toBe("0.96");
     expect(await page.locator("[data-beat='chess'] [data-window]").evaluate((el) => getComputedStyle(el).scale)).toBe("0.96");
+  });
+
+  test("arriving leaves nothing behind: an element that has arrived keeps its own transitions, undelayed", async ({ page }) => {
+    await page.goto("/");
+    const card = page.locator("[data-card]");
+    const row = page.locator("#about [data-reveal-stagger] > *").nth(2);
+    const own = (target: typeof card) => target.evaluate((el) => ({ property: getComputedStyle(el).transitionProperty, delay: getComputedStyle(el).transitionDelay }));
+    const before = { card: await own(card), row: await own(row) };
+    await scrollTo(page, await sectionTop(page, "about"));
+    await expect(row).toHaveAttribute("data-revealed", "", { timeout: 10_000 }).catch(() => undefined);
+    await scrollTo(page, await sectionTop(page, "contact"));
+    await expect(card).toHaveAttribute("data-revealed", "");
+    await expect.poll(() => card.evaluate((el) => getComputedStyle(el).opacity), { timeout: 10_000 }).toBe("1");
+    await expect.poll(() => card.evaluate((el) => el.getAnimations().length)).toBe(0);
+    expect({ card: await own(card), row: await own(row) }).toEqual(before);
+  });
+
+  test("printed, nothing is held back: what has not arrived is on the paper", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("data-reveals", "");
+    const look = () =>
+      page.evaluate(() => {
+        const style = (selector: string) => getComputedStyle(document.querySelector(selector)!);
+        return {
+          card: [style("[data-card]").opacity, style("[data-card]").scale],
+          text: [style("#play [data-reveal-stagger] > *").opacity, style("#play [data-reveal-stagger] > *").translate],
+          title: style("#contact [data-section-title]").opacity,
+          signature: style("[data-signature] path").strokeDashoffset,
+        };
+      });
+    // On screen, none of these has arrived.
+    expect((await look()).card).toEqual(["0", "0.96"]);
+    await page.emulateMedia({ media: "print" });
+    expect(await look()).toEqual({ card: ["1", "none"], text: ["1", "none"], title: "1", signature: "0px" });
+  });
+
+  test("while the strip travels nothing is measured: its distance was taken when the layout last changed", async ({ page }) => {
+    await page.goto("/");
+    const top = await sectionTop(page, "work");
+    await scrollTo(page, top);
+    await expect.poll(async () => (await rect(page, "[data-work-stage]")).y).toBe(64);
+    await page.evaluate(() => {
+      const counts = { styles: 0 };
+      (window as unknown as { __measured: typeof counts }).__measured = counts;
+      const real = window.getComputedStyle;
+      window.getComputedStyle = function (this: Window, element: Element, ...rest: [string?]) {
+        if (element instanceof Element && element.matches("[data-work-track]")) counts.styles += 1;
+        return real.call(this, element, ...rest);
+      } as typeof real;
+    });
+    for (const step of [100, 250, 400, 550, 700]) {
+      await scrollTo(page, top + step);
+      await page.waitForTimeout(80);
+    }
+    await expect.poll(async () => (await rect(page, '[data-window="input2pdf"]')).x).toBeLessThan(0);
+    expect(await page.evaluate(() => (window as unknown as { __measured: { styles: number } }).__measured.styles)).toBe(0);
+  });
+
+  test("the frame narrows and widens again: the strip stacks with nothing left on it, then travels as before", async ({ page }) => {
+    await page.goto("/");
+    await scrollTo(page, await sectionTop(page, "work"));
+    await expect(page.locator("#work")).toHaveAttribute("data-current", "input2pdf");
+
+    await page.setViewportSize({ width: 800, height: 900 });
+    await expect(page.locator("#work")).not.toHaveAttribute("data-current", /.*/);
+    await expect.poll(() => page.locator("[data-work-stage]").evaluate((el) => getComputedStyle(el).position)).toBe("static");
+    expect(await page.locator("[data-work-track]").evaluate((el) => el.getAttribute("style") ?? "")).not.toMatch(/transform|translate/);
+    expect(await page.locator("[data-window]").first().evaluate((el) => (el.parentElement as HTMLElement).style.getPropertyValue("--dim"))).toBe("");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(800);
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    // 700 of the 800px the strip travels at this width: held, and on its last window.
+    const top = await sectionTop(page, "work");
+    await scrollTo(page, top + 700);
+    await expect(page.locator("#work")).toHaveAttribute("data-current", "tabdeep", { timeout: 10_000 });
+    await expect.poll(async () => (await rect(page, "[data-work-stage]")).y).toBe(64);
+  });
+
+  test("motion is turned off while the page is open: everything is there, and nothing holds or travels", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("data-reveals", "");
+    expect(await page.locator("[data-card]").evaluate((el) => getComputedStyle(el).opacity)).toBe("0");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(page.locator("html")).not.toHaveAttribute("data-reveals", /.*/);
+    expect(await page.locator("[data-card]").evaluate((el) => [getComputedStyle(el).opacity, getComputedStyle(el).scale])).toEqual(["1", "none"]);
+    await expect(page.locator("[data-revealed]")).toHaveCount(0);
+    await expect.poll(() => page.locator("[data-work-stage]").evaluate((el) => getComputedStyle(el).position)).toBe("static");
+    await expect(page.locator("#work")).not.toHaveAttribute("data-current", /.*/);
   });
 
   test("a title's letters rise out of their masks, and then it is plain text again", async ({ page }) => {

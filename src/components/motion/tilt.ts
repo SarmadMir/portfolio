@@ -1,8 +1,6 @@
 import { gsap } from "@/lib/motion/gsap";
 import { motion } from "@/lib/motion/tokens";
-
-/** The furthest the card leans, in degrees. */
-const LEAN = 5;
+import { leanFor } from "./tilt-state";
 
 /**
  * The business card leans towards a mouse that is over it and springs level
@@ -19,11 +17,16 @@ export function tilt(): () => void {
 
   const move = (event: PointerEvent) => {
     if (event.pointerType === "touch") return;
-    const box = card.getBoundingClientRect();
-    const across = (event.clientX - box.left) / box.width - 0.5;
-    const down = (event.clientY - box.top) / box.height - 0.5;
-    leanX(-down * 2 * LEAN);
-    leanY(across * 2 * LEAN);
+    // The centre of its outline and its laid-out size: the lean moves neither, where it does stretch the outline itself.
+    const outline = card.getBoundingClientRect();
+    const { rotationX, rotationY } = leanFor(event.clientX, event.clientY, {
+      centreX: outline.left + outline.width / 2,
+      centreY: outline.top + outline.height / 2,
+      width: card.offsetWidth,
+      height: card.offsetHeight,
+    });
+    leanX(rotationX);
+    leanY(rotationY);
   };
   const leave = () => {
     gsap.to(card, { rotationX: 0, rotationY: 0, duration: slow, ease: spring, overwrite: true });
@@ -34,5 +37,8 @@ export function tilt(): () => void {
   return () => {
     card.removeEventListener("pointermove", move);
     card.removeEventListener("pointerleave", leave);
+    // The spring back was started from an event, outside the context that reverts the rest: end it here, level.
+    gsap.killTweensOf(card, "rotationX,rotationY");
+    gsap.set(card, { clearProps: "transform" });
   };
 }

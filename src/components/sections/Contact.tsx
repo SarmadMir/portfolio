@@ -30,8 +30,9 @@ function Qr() {
 
 /**
  * Contact: the card (a stone slab at business-card ratio, 7:4, with a real QR),
- * Save contact and Copy email, the form, the direct links. The card is a
- * static object: no tilt, no flip. Send is the screen's one bronze fill.
+ * Save contact and Copy email, the form, the direct links. The card does not
+ * flip; under a mouse on the wide frame it leans a few degrees towards the
+ * pointer (motion/tilt.ts). Send is the screen's one bronze fill.
  */
 export function Contact() {
   return (

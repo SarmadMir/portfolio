@@ -1,48 +1,77 @@
 /*
  * Arrivals (src/components/motion/reveals.ts). While data-reveals is on <html>,
- * a thing that has not arrived is held back here, and eases in when it is
- * marked data-revealed: duration-slow on ease-standard, the members of a group
- * 80ms apart (--reveal-delay, set as the group arrives), a title's letters 30ms
- * apart (--letter-delay).
+ * a thing that has not arrived is held back here, and plays its arrival when
+ * it is marked data-revealed="": duration-slow on ease-standard, the members
+ * of a group 80ms apart (--reveal-delay, set as the group arrives), a title's
+ * letters 30ms apart (--letter-delay). What was on screen when the script
+ * started is marked data-revealed="there" and plays nothing.
  *
  * The script sets data-reveals only with motion on, and only after marking
  * what was already on screen. Without script, or with reduced motion, none of
- * this applies and everything is simply there.
+ * this applies and everything is simply there. Nothing is held back on paper.
  *
  * Only opacity hides anything: what has not arrived can still be focused and read.
  * translate and scale are used on their own so they never fight a transform
  * (the parallax and the card's lean are transforms on the same elements).
+ *
+ * Arrivals are animations, not transitions: an element keeps whatever
+ * transition it has of its own, and nothing is left on it afterwards.
  */
-/* The easing belongs to the arrived state, so being held back is immediate and only arriving moves. */
-html[data-reveals] [data-reveal][data-revealed],
-html[data-reveals] [data-reveal-stagger][data-revealed] > * {
-  transition:
-    opacity var(--duration-slow) var(--ease-standard) var(--reveal-delay, 0ms),
-    translate var(--duration-slow) var(--ease-standard) var(--reveal-delay, 0ms),
-    scale var(--duration-slow) var(--ease-standard) var(--reveal-delay, 0ms);
+@media not print {
+  /*
+   * Text and controls wait space-4 low. These are !important because GSAP
+   * writes translate, rotate and scale as "none" inline on anything it
+   * transforms (the render and the game windows drift, the card leans), which
+   * would otherwise undo the held-back state on exactly those elements.
+   */
+  html[data-reveals] [data-reveal]:not([data-revealed]),
+  html[data-reveals] [data-reveal-stagger]:not([data-revealed]) > * {
+    opacity: 0 !important;
+    translate: 0 calc(var(--spacing) * 4) !important;
+  }
+
+  /* A window waits 4% small instead. */
+  html[data-reveals] [data-reveal="open"]:not([data-revealed]) {
+    translate: none !important;
+    scale: 0.96 !important;
+  }
+
+  /* A title waits unseen. As it is marked, the script splits it into its letters, which rise below. */
+  html[data-reveals] [data-section-title]:not([data-revealed]) {
+    opacity: 0;
+  }
+
+  /* The signature is written once, in 1.6s, as the build notes give it. Its path is one unit long (pathLength). */
+  html[data-reveals] [data-signature] path {
+    stroke-dasharray: 1;
+  }
+  html[data-reveals] [data-signature][data-revealed] path {
+    transition: stroke-dashoffset 1.6s var(--ease-standard);
+  }
+  html[data-reveals] [data-signature]:not([data-revealed]) path {
+    stroke-dashoffset: 1;
+  }
 }
 
-/*
- * Text and controls rise space-4. These are !important because GSAP writes
- * translate, rotate and scale as "none" inline on anything it transforms (the
- * render and the game windows drift, the card leans), which would otherwise
- * undo the held-back state on exactly those elements.
- */
-html[data-reveals] [data-reveal]:not([data-revealed]),
-html[data-reveals] [data-reveal-stagger]:not([data-revealed]) > * {
-  opacity: 0 !important;
-  translate: 0 calc(var(--spacing) * 4) !important;
+/* Text and controls rise; a window opens, growing its last 4%. */
+html[data-reveals] [data-reveal][data-revealed=""],
+html[data-reveals] [data-reveal-stagger][data-revealed=""] > * {
+  animation: arrive-rise var(--duration-slow) var(--ease-standard) var(--reveal-delay, 0ms) backwards;
 }
-
-/* A window opens: it grows the last 4% instead of rising. */
-html[data-reveals] [data-reveal="open"]:not([data-revealed]) {
-  translate: none !important;
-  scale: 0.96 !important;
+html[data-reveals] [data-reveal="open"][data-revealed=""] {
+  animation-name: arrive-open;
 }
-
-/* A title waits unseen. As it is marked, the script splits it into its letters, which rise here. */
-html[data-reveals] [data-section-title]:not([data-revealed]) {
-  opacity: 0;
+@keyframes arrive-rise {
+  from {
+    opacity: 0;
+    translate: 0 calc(var(--spacing) * 4);
+  }
+}
+@keyframes arrive-open {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
 }
 
 /*
@@ -63,15 +92,4 @@ html[data-reveals] [data-section-title]:not([data-revealed]) {
   from {
     translate: 0 140%;
   }
-}
-
-/* The signature is written once, in 1.6s, as the build notes give it. Its path is one unit long (pathLength). */
-html[data-reveals] [data-signature] path {
-  stroke-dasharray: 1;
-}
-html[data-reveals] [data-signature][data-revealed] path {
-  transition: stroke-dashoffset 1.6s var(--ease-standard);
-}
-html[data-reveals] [data-signature]:not([data-revealed]) path {
-  stroke-dashoffset: 1;
 }

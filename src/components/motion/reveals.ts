@@ -4,8 +4,9 @@ import { REVEAL_MARGIN, hasReached, kerningMargins, lettersOf, riseMs, staggerDe
 const TARGETS = "[data-reveal], [data-reveal-stagger], [data-section-title], [data-signature]";
 /** Set on <html> while arrivals are on: styles/reveals.css holds back whatever is not marked yet. */
 const ON = "data-reveals";
-/** Set on a thing once it has arrived. */
+/** Set on a thing once it has arrived: empty for an arrival (which the stylesheet plays), THERE for what was on screen already. */
 const DONE = "data-revealed";
+const THERE = "there";
 const DELAY = "--reveal-delay";
 /** A title's letter while it rises, the box that clips it, and how long it waits (styles/reveals.css). */
 const LETTER = "data-letter";
@@ -21,7 +22,7 @@ const GRACE_MS = 400;
  *
  * One IntersectionObserver watches all of them, and the stylesheet does the
  * moving (styles/reveals.css): a thing is held back until it is marked, then
- * eases in. Nothing is measured or styled from here, so setting this up costs
+ * plays its arrival once. Nothing is measured or styled from here, so setting this up costs
  * the page next to nothing however many things there are. Only a title needs
  * script: it is split into its letters as it arrives and put back whole once
  * the last one has landed.
@@ -90,7 +91,7 @@ export function reveals(): () => void {
       raise(element as HTMLElement);
       return;
     }
-    element.setAttribute(DONE, "");
+    element.setAttribute(DONE, instantly ? THERE : "");
   };
 
   const observer = new IntersectionObserver(

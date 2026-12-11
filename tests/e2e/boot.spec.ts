@@ -37,7 +37,8 @@ test.describe("a first visit", () => {
     const viewport = page.viewportSize()!;
     expect(box).toMatchObject({ x: 0, y: 0, width: viewport.width, height: viewport.height });
     await expect(page.getByRole("progressbar", { name: "Loading" })).toBeVisible();
-    await expect(page.getByText("Loading", { exact: true })).toBeVisible();
+    // Its label reads Loading until everything is in, which on a fast machine is a few frames.
+    await expect(page.locator("[data-boot-overlay] [aria-live]")).toHaveText(/^(Loading|Ready)$/);
     await expect(html(page)).toHaveAttribute("data-boot", "running");
     // Skip arrives after 800 ms.
     await expect(skipButton(page)).toHaveAttribute("data-shown", "true");

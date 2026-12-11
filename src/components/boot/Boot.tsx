@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Mark } from "@/components/Mark";
 import { useReducedMotion } from "@/lib/motion/useReducedMotion";
@@ -8,7 +8,7 @@ import { readMotionTokens } from "@/lib/motion/motion-tokens";
 import { stage as canvas } from "@/lib/stage/client";
 import { startDriver, type BootInfo, type Driver, type OverlayElements } from "./driver";
 import { readPalette } from "./palette";
-import { createRun, newSeed } from "./run";
+import { createRun, newSeed, type BootRun } from "./run";
 import { BOOT_ATTRIBUTE } from "./session";
 
 /** The Home slot's mark, which the boot's mark lands on. */
@@ -63,20 +63,28 @@ export function Boot({ variant = "site", runId = 0, manual, onInfo, homeSelector
   const [reached, setReached] = useState<{ key: string; stage: Stage } | null>(null);
   const stage: Stage = reached?.key === key ? reached.stage : "running";
 
-  const run = useMemo(() => {
-    if (!active) return null;
-    const style = getComputedStyle(document.documentElement);
-    const { clientWidth, clientHeight } = document.documentElement;
-    return createRun({
-      seed: newSeed(),
-      motion: reduced ? "reduced" : "full",
-      tokens: readMotionTokens(style),
-      aspect: clientHeight > 0 ? clientWidth / clientHeight : 1,
-      palette: readPalette(style),
-    });
-    // key: a new run id or motion setting is a new run, even though `active` has not changed.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, key]);
+  // The run is built in a task of its own, after hydration's: it reads the theme's computed style and
+  // scrambles and solves a cube, and none of that should lengthen the task that makes the page respond.
+  // The veil is in the server's HTML, so the page is covered while this waits its turn.
+  const [built, setBuilt] = useState<{ key: string; run: BootRun } | null>(null);
+  useEffect(() => {
+    if (!active) return;
+    const timer = window.setTimeout(() => {
+      const style = getComputedStyle(document.documentElement);
+      const { clientWidth, clientHeight } = document.documentElement;
+      const run = createRun({
+        seed: newSeed(),
+        motion: reduced ? "reduced" : "full",
+        tokens: readMotionTokens(style),
+        aspect: clientHeight > 0 ? clientWidth / clientHeight : 1,
+        palette: readPalette(style),
+      });
+      setBuilt({ key, run });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [active, key, reduced]);
+  // A new run id or motion setting is a new run: the one built for the last key is not this one's.
+  const run = active && built?.key === key ? built.run : null;
 
   const root = useRef<HTMLDivElement>(null);
   const loader = useRef<HTMLDivElement>(null);

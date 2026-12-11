@@ -43,3 +43,30 @@ export function connectLenis(lenis: ScrollSource, ticker: Ticker, onScroll: () =
     stopListening();
   };
 }
+
+interface Animated {
+  readonly isScrolling: boolean | "native" | "smooth";
+  readonly isStopped: boolean;
+  stop(): void;
+  start(): void;
+}
+
+/**
+ * Focus outranks a running scroll. When focus moves while Lenis is animating
+ * (an anchor, the Work strip bringing a window in), the animation stops, so
+ * the browser's own scroll to the focused element stands instead of being
+ * dragged back frame by frame. Stop then start is Lenis's public way to drop
+ * an animation; a Lenis that something else has stopped stays stopped.
+ * Capture phase: it runs before a listener that starts a new scroll for the
+ * same focus. Returns the disconnect function.
+ */
+export function yieldToFocus(lenis: Animated, root: EventTarget): () => void {
+  const onFocus = () => {
+    if (lenis.isScrolling !== "smooth" || lenis.isStopped) return;
+    lenis.stop();
+    lenis.start();
+  };
+  const options = { capture: true };
+  root.addEventListener("focusin", onFocus, options);
+  return () => root.removeEventListener("focusin", onFocus, options);
+}

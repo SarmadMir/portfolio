@@ -4,7 +4,7 @@ import Lenis from "lenis";
 import "lenis/dist/lenis.css";
 import { createContext, use, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ScrollTrigger, gsap } from "./gsap";
-import { LENIS_OPTIONS, connectLenis } from "./lenis";
+import { LENIS_OPTIONS, connectLenis, yieldToFocus } from "./lenis";
 import { prefersReducedMotion, useReducedMotion } from "./useReducedMotion";
 
 /** Holds the Lenis instance outside React state, so consumers re-render when it appears or goes. */
@@ -49,10 +49,12 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
 
     const lenis = new Lenis(LENIS_OPTIONS);
     const disconnect = connectLenis(lenis, gsap.ticker, ScrollTrigger.update);
+    const release = yieldToFocus(lenis, document);
     store.set(lenis);
 
     return () => {
       store.set(null);
+      release();
       disconnect();
       lenis.destroy();
     };

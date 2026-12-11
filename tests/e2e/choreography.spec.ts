@@ -111,6 +111,48 @@ test.describe("1440, motion on", () => {
     await expect(page.locator("#work")).toHaveAttribute("data-current", "tabdeep");
   });
 
+  test("the strip brings a focused window in at the system's base duration, not a long glide", async ({ page }) => {
+    await page.goto("/");
+    const start = await sectionTop(page, "work");
+    await scrollTo(page, start);
+    await expect(page.locator("#work")).toHaveAttribute("data-current", "input2pdf");
+    await expect.poll(async () => (await rect(page, "[data-work-stage]")).y).toBe(64);
+    // The page's scroll is the strip's travel; the last window is at the travel's end, 800px on.
+    const landed = await page.evaluate(
+      (end) =>
+        new Promise<number>((resolve) => {
+          const begun = performance.now();
+          document.querySelector<HTMLElement>('[data-window="tabdeep"] a')!.focus();
+          const check = () => {
+            if (Math.round(window.scrollY) === end) resolve(performance.now() - begun);
+            else if (performance.now() - begun > 3000) resolve(Infinity);
+            else requestAnimationFrame(check);
+          };
+          requestAnimationFrame(check);
+        }),
+      start + 800,
+    );
+    // duration-base is 240 ms; a few frames either side.
+    expect(landed).toBeLessThan(400);
+    await expect.poll(async () => (await rect(page, '[data-window="tabdeep"]')).right).toBe(1440 - 64);
+  });
+
+  test("focus that moves on while the strip is still travelling is not dragged back out of view", async ({ page }) => {
+    await page.goto("/");
+    await scrollTo(page, await sectionTop(page, "work"));
+    await expect(page.locator("#work")).toHaveAttribute("data-current", "input2pdf");
+    await expect.poll(async () => (await rect(page, "[data-work-stage]")).y).toBe(64);
+    // Into the second window, which starts the strip's travel, then straight on to Contact, far below.
+    await page.locator('[data-window="tabdeep"]').getByRole("link", { name: /Open live site/ }).focus();
+    const target = page.locator("#contact").getByRole("textbox").first();
+    await target.focus();
+    await page.waitForTimeout(1200);
+    const box = await target.boundingBox();
+    expect(box, "the field has a box").not.toBeNull();
+    expect(box!.y).toBeGreaterThanOrEqual(0);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(900);
+  });
+
   test("focus that was already in a window when the travel starts is brought to it too", async ({ page }) => {
     // The choreography is set up when the page is idle. Hold that back, as a busy device does.
     await page.addInitScript(() => {

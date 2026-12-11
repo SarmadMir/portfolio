@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LENIS_OPTIONS, connectLenis } from "@/lib/motion/lenis";
+import { LENIS_OPTIONS, connectLenis, yieldToFocus } from "@/lib/motion/lenis";
 
 function fakes() {
   const scrollHandlers = new Set<() => void>();
@@ -60,5 +60,54 @@ describe("LENIS_OPTIONS", () => {
 
   it("carries in-page links, so the taskbar and the CTAs scroll through the same runtime", () => {
     expect(LENIS_OPTIONS.anchors).toBe(true);
+  });
+});
+
+describe("yieldToFocus", () => {
+  const lenisIn = (isScrolling: boolean | "native" | "smooth", isStopped = false) => {
+    const calls: string[] = [];
+    return { lenis: { isScrolling, isStopped, stop: () => void calls.push("stop"), start: () => void calls.push("start") }, calls };
+  };
+
+  it("stops Lenis's own animation when focus moves, so the browser's scroll to the focused element stands", () => {
+    const root = new EventTarget();
+    const { lenis, calls } = lenisIn("smooth");
+    yieldToFocus(lenis, root);
+    root.dispatchEvent(new Event("focusin"));
+    expect(calls).toEqual(["stop", "start"]);
+  });
+
+  it("leaves Lenis alone when it is not animating", () => {
+    const root = new EventTarget();
+    for (const state of [false, "native"] as const) {
+      const { lenis, calls } = lenisIn(state);
+      const stop = yieldToFocus(lenis, root);
+      root.dispatchEvent(new Event("focusin"));
+      expect(calls, String(state)).toEqual([]);
+      stop();
+    }
+  });
+
+  it("leaves a Lenis that something else has stopped stopped", () => {
+    const root = new EventTarget();
+    const { lenis, calls } = lenisIn("smooth", true);
+    yieldToFocus(lenis, root);
+    root.dispatchEvent(new Event("focusin"));
+    expect(calls).toEqual([]);
+  });
+
+  it("listens in the capture phase, before anything that starts a new scroll for the same focus", () => {
+    const added: [string, boolean | AddEventListenerOptions | undefined][] = [];
+    const spy = { addEventListener: (type: string, _: unknown, options?: boolean | AddEventListenerOptions) => void added.push([type, options]), removeEventListener: () => {} };
+    yieldToFocus(lenisIn("smooth").lenis, spy as unknown as EventTarget);
+    expect(added).toEqual([["focusin", { capture: true }]]);
+  });
+
+  it("stops listening when disconnected", () => {
+    const root = new EventTarget();
+    const { lenis, calls } = lenisIn("smooth");
+    yieldToFocus(lenis, root)();
+    root.dispatchEvent(new Event("focusin"));
+    expect(calls).toEqual([]);
   });
 });

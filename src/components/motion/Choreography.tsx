@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ScrollTrigger, gsap, useGSAP } from "@/lib/motion/gsap";
 import { useLenis } from "@/lib/motion/SmoothScroll";
+import { motion } from "@/lib/motion/tokens";
 import { heroFalls, slabsDrift } from "./parallax";
 import { reveals } from "./reveals";
 import { tilt } from "./tilt";
@@ -50,8 +51,10 @@ export function Choreography() {
   useGSAP(
     () => {
       if (!travels) return;
+      // Bringing a focused window in is a focus move: duration-base on the standard ease, not Lenis's long glide.
       const scrollTo = (top: number) => {
-        if (scroller.current) scroller.current.scrollTo(top);
+        const { base, standard } = motion();
+        if (scroller.current) scroller.current.scrollTo(top, { duration: base, easing: standard });
         else window.scrollTo({ top });
       };
       gsap.matchMedia().add(`${MOVES} and ${COMPOSED}`, () => workTravel(scrollTo));

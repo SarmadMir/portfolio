@@ -100,6 +100,10 @@ test.describe("1440, dark", () => {
     await expect(nav(page).locator("[data-dock-title]")).toHaveText("About");
     await expect(item(page, "About")).toBeHidden();
     await expect(nav(page).getByRole("button", { name: "Open navigation" })).toBeVisible();
+    // A finger needs 44px; the drawn chevron stays small.
+    const chevron = await box(nav(page).getByRole("button", { name: "Open navigation" }));
+    expect(chevron.w).toBeGreaterThanOrEqual(44);
+    expect(chevron.h).toBeGreaterThanOrEqual(44);
   });
 
   test("the pill opens back into the bar on hover, on focus and from its chevron", async ({ page }) => {
@@ -186,6 +190,27 @@ test.describe("375", () => {
       expect(target.w, name).toBeGreaterThanOrEqual(48);
     }
     expect(await style(item(page, "About"), "font-size")).toBe("13px");
+  });
+
+  test("the bar's fill is opaque enough that page text under it does not show through", async ({ page }) => {
+    await page.goto("/");
+    // Frosted slate is 72% surface over a blur; the bar is a reading surface, so it is a step more opaque.
+    const alpha = async () => {
+      const colour = await style(nav(page), "background-color");
+      return Number(/\/ ([\d.]+)\)$/.exec(colour)?.[1] ?? /rgba\([^)]*, ([\d.]+)\)$/.exec(colour)?.[1] ?? 1);
+    };
+    expect(await alpha(), "dark").toBeGreaterThanOrEqual(0.9);
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect.poll(alpha, { message: "light" }).toBeGreaterThanOrEqual(0.9);
+  });
+
+  test("at the very bottom of the page the last links clear the bar by at least 16px", async ({ page }) => {
+    await page.goto("/");
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect.poll(async () => (await box(nav(page))).y).toBe(812 - 24 - 56);
+    const last = page.locator("#contact ul a").last();
+    const gap = (await box(nav(page))).y - ((await box(last)).y + (await box(last)).h);
+    expect(gap).toBeGreaterThanOrEqual(16);
   });
 
   test("it never becomes a pill; the lens marks the section in view at 36px", async ({ page }) => {

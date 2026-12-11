@@ -461,3 +461,95 @@ test.describe("reduced motion", () => {
     expect(await page.locator("[data-signature] path").evaluate((el) => getComputedStyle(el).strokeDashoffset)).toBe("0px");
   });
 });
+
+test.describe("Work's hint and the docked label, 1440 with motion", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, colorScheme: "dark" });
+  const hint = (page: Page) => page.locator("[data-work-hint]").evaluate((el) => getComputedStyle(el).opacity);
+
+  test('"Scroll to travel" fades out when the strip reaches its end and comes back as it is scrolled back', async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("#work")).toHaveAttribute("data-current", "input2pdf");
+    const start = await sectionTop(page, "work");
+    await scrollTo(page, start + 400);
+    await expect.poll(() => hint(page)).toBe("1");
+    await scrollTo(page, start + 800);
+    await expect.poll(() => hint(page)).toBe("0");
+    await scrollTo(page, start + 1000);
+    await expect.poll(() => hint(page)).toBe("0");
+    await scrollTo(page, start + 400);
+    await expect.poll(() => hint(page)).toBe("1");
+  });
+
+  test("the docked section name in the pill is ink-2, not ink-3 at label size", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("#work")).toHaveAttribute("data-current", "input2pdf");
+    await scrollTo(page, (await sectionTop(page, "work")) + 100);
+    await page.mouse.move(700, 600);
+    await expect(page.getByRole("navigation", { name: "Primary" })).toHaveAttribute("data-state", "pill");
+    const eyebrow = page.locator("[data-dock-eyebrow]");
+    await expect(eyebrow).toBeVisible();
+    expect(await eyebrow.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(167, 163, 155)");
+  });
+});
+
+test.describe("reduced motion: the hint", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, colorScheme: "dark", reducedMotion: "reduce" });
+
+  test('nothing travels, so there is no "Scroll to travel" to show', async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("[data-work-hint]")).toBeHidden();
+  });
+});
+
+test.describe("Work at 1920, motion on", () => {
+  test.use({ viewport: { width: 1920, height: 1080 }, colorScheme: "dark" });
+
+  test("the strip starts on the content's left edge and ends on its right edge", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("#work")).toHaveAttribute("data-current", "input2pdf");
+    const start = await sectionTop(page, "work");
+    const travel = await page.evaluate(() => Number.parseFloat(getComputedStyle(document.getElementById("work")!).getPropertyValue("--work-travel")));
+    const content = await page.evaluate(() => {
+      const box = document.querySelector("#work > div")!.getBoundingClientRect();
+      return { left: Math.round(box.left), right: Math.round(box.right) };
+    });
+    await scrollTo(page, start);
+    await expect.poll(async () => (await rect(page, '[data-window="input2pdf"]')).x).toBe(content.left);
+    await scrollTo(page, start + travel);
+    await expect.poll(async () => (await rect(page, '[data-window="tabdeep"]')).right).toBe(content.right);
+  });
+});
+
+/** Waits until the page has stopped scrolling (a taskbar link glides there). */
+async function scrolled(page: Page) {
+  let last = -1;
+  await expect(async () => {
+    const now = await scrollY(page);
+    const steady = now === last;
+    last = now;
+    expect(steady).toBe(true);
+  }).toPass({ timeout: 10_000, intervals: [300] });
+}
+
+for (const [width, height] of [
+  [1024, 768],
+  [1440, 900],
+] as const) {
+  test.describe(`${width}, the taskbar's links`, () => {
+    test.use({ viewport: { width, height }, colorScheme: "dark" });
+
+    for (const name of ["About", "Play", "Contact"]) {
+      test(`${name}: its heading lands fully below the pill`, async ({ page }) => {
+        await page.goto("/");
+        await expect(page.locator("#work")).toHaveAttribute("data-current", "input2pdf");
+        await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name, exact: true }).click();
+        await scrolled(page);
+        const { title, pill } = await page.evaluate((id) => ({
+          title: document.getElementById(`${id}-title`)!.getBoundingClientRect().top,
+          pill: document.querySelector("[data-taskbar]")!.getBoundingClientRect().bottom,
+        }), name.toLowerCase());
+        expect(title).toBeGreaterThanOrEqual(pill + 16);
+      });
+    }
+  });
+}

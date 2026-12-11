@@ -125,7 +125,9 @@ export function Work() {
           <span className="relative h-0.5 flex-1 bg-line">
             <span data-work-bar className="absolute inset-y-0 left-0 w-full origin-left scale-x-0 bg-ink" />
           </span>
-          <span className="eyebrow">Scroll to travel</span>
+          <span data-work-hint className="eyebrow">
+            Scroll to travel
+          </span>
         </div>
       </div>
     </Section>

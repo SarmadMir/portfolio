@@ -499,3 +499,23 @@ test.describe("375", () => {
     expect(bottom - lastLink).toBeGreaterThanOrEqual(56 + 24);
   });
 });
+
+test.describe("contact links: hit targets", () => {
+  for (const [width, height, minimum] of [
+    [1440, 900, 24],
+    [1024, 768, 24],
+    [375, 812, 48],
+  ] as const) {
+    test(`${width}: each of the direct links is at least 24px square${minimum === 48 ? ", 48px tall" : ""}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto("/");
+      const links = page.locator("#contact ul a");
+      await expect(links).toHaveCount(3);
+      for (const link of await links.all()) {
+        const target = await box(link);
+        expect(target.h, await link.innerText()).toBeGreaterThanOrEqual(minimum);
+        expect(target.w, await link.innerText()).toBeGreaterThanOrEqual(24);
+      }
+    });
+  }
+});

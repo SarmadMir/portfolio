@@ -69,7 +69,7 @@ function dockGhost(dock: { eyebrow: string | null; title: string }): HTMLElement
   const nodes: HTMLElement[] = [];
   if (dock.eyebrow) {
     const eyebrow = document.createElement("span");
-    eyebrow.className = "type-label text-ink-3 uppercase";
+    eyebrow.className = "type-label text-ink-2 uppercase";
     eyebrow.textContent = dock.eyebrow;
     nodes.push(eyebrow);
   }
@@ -436,7 +436,7 @@ export function Taskbar() {
         <span className="relative block overflow-clip">
           <span ref={dockLive} className="flex items-center gap-2">
             {dock.eyebrow ? (
-              <span data-dock-eyebrow className="type-label text-ink-3 uppercase">
+              <span data-dock-eyebrow className="type-label text-ink-2 uppercase">
                 {dock.eyebrow}
               </span>
             ) : null}
@@ -455,7 +455,7 @@ export function Taskbar() {
             pendingFocus.current = event.detail === 0 ? "item" : null;
             setOpened(true);
           }}
-          className="flex size-6 items-center justify-center rounded-pill text-ink-2 transition-colors hover:text-ink"
+          className="-m-2.5 flex size-11 items-center justify-center rounded-pill text-ink-2 transition-colors hover:text-ink"
         >
           <Glyph name="chevron" className="block size-4" />
         </button>

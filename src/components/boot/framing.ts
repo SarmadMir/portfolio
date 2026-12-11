@@ -23,10 +23,28 @@ export function fitDistance(size: number, fill: number, aspect: number): number 
   return size / (fill * 2 * TAN * Math.min(1, aspect));
 }
 
+/** The frame the boot was composed in, 1440 by 900: its short side over its long side. */
+const COMPOSED = 900 / 1440;
+/** The most of the short side anything is fitted to, so a margin of ground stays round it. */
+const MOST = 0.9;
+
+/**
+ * The share of the short side a size is fitted to, given the share it was
+ * composed at. The boot was composed on a landscape screen, where the short
+ * side is the height. Held upright, a phone's short side is its width, and
+ * fitted to that alone the cube is small in a tall screen: there a size also
+ * keeps the share of the long side it has as composed. Wherever the screen is
+ * not much taller than wide, the share is the composed one.
+ */
+export function fill(share: number, aspect: number): number {
+  if (aspect >= 1) return share;
+  return Math.min(MOST, Math.max(share, (share * COMPOSED) / aspect));
+}
+
 export interface CameraPlan {
-  /** While the cube solves: the whole cube spans 46% of the short side. */
+  /** While the cube solves: the whole cube spans 46% of the short side (more on a phone held upright, see fill). */
   start: number;
-  /** Once squared: the face spans 62% of the short side. */
+  /** Once squared: the face spans 62% of the short side (84% of a 375 by 812 phone's width). */
   squared: number;
   /** Inside the face: under one cubie fills the screen, so the stone is the page. */
   entered: number;
@@ -37,8 +55,8 @@ const ENTERED_VIEW = 0.9;
 
 export function cameraPlan(aspect: number): CameraPlan {
   return {
-    start: fitDistance(5.4, 0.46, aspect),
-    squared: FACE_Z + fitDistance(FACE_SIZE, 0.62, aspect),
+    start: fitDistance(5.4, fill(0.46, aspect), aspect),
+    squared: FACE_Z + fitDistance(FACE_SIZE, fill(0.62, aspect), aspect),
     entered: FACE_Z + ENTERED_VIEW / Math.max(1, aspect) / (2 * TAN),
   };
 }

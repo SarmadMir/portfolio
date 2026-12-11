@@ -68,20 +68,30 @@ test.describe("scroll runtime", () => {
 });
 
 test.describe("3D is lazy", () => {
-  for (const path of ["/", "/lab"]) {
-    test(`${path} creates no canvas and downloads no three.js`, async ({ page }) => {
-      const scripts: Promise<string>[] = [];
-      page.on("response", (response) => {
-        if (/\.js(\?|$)/.test(response.url())) scripts.push(response.text().catch(() => ""));
-      });
-      await page.goto(path);
-      await page.waitForLoadState("networkidle");
-      await expect(page.locator("canvas")).toHaveCount(0);
-      const bodies = await Promise.all(scripts);
-      expect(bodies.length).toBeGreaterThan(0);
-      expect(bodies.filter((body) => body.includes("WebGLRenderer"))).toHaveLength(0);
+  test("/lab creates no canvas and downloads no three.js", async ({ page }) => {
+    const scripts: Promise<string>[] = [];
+    page.on("response", (response) => {
+      if (/\.js(\?|$)/.test(response.url())) scripts.push(response.text().catch(() => ""));
     });
-  }
+    await page.goto("/lab");
+    await page.waitForLoadState("networkidle");
+    await expect(page.locator("canvas")).toHaveCount(0);
+    const bodies = await Promise.all(scripts);
+    expect(bodies.length).toBeGreaterThan(0);
+    expect(bodies.filter((body) => body.includes("WebGLRenderer"))).toHaveLength(0);
+  });
+
+  test("/ asks for three.js only after the page has loaded", async ({ page }) => {
+    // Every script the document itself names is free of the renderer: the field's
+    // chunk is requested later, when the browser is idle.
+    const html = await (await page.request.get("/")).text();
+    const named = [...html.matchAll(/<script[^>]+src="([^"]+\.js[^"]*)"/g)].map((match) => match[1]);
+    expect(named.length).toBeGreaterThan(0);
+    for (const src of named) {
+      const body = await (await page.request.get(src)).text();
+      expect(body.includes("WebGLRenderer"), `${src} carries three.js`).toBe(false);
+    }
+  });
 });
 
 test.describe("fonts", () => {

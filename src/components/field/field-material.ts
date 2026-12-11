@@ -1,0 +1,143 @@
+import { ShaderMaterial, Vector2, Vector3 } from "three";
+import { GROUP } from "./formations";
+
+/**
+ * The field's one material. Particles are placed in CSS pixels by the vertex
+ * shader (no camera): each sits on its mark when the page is at its anchor and
+ * moves with the scroll at a rate set by its depth. Depth is also lightness:
+ * far particles are field-far, near ones field-near. Within 64px of the
+ * pointer a particle turns field-live and leans towards it.
+ * Colours are written as given (sRGB in, sRGB out), so they match the tokens exactly.
+ */
+
+const VERTEX = /* glsl */ `
+attribute float aAnchor;
+attribute float aGroup;
+attribute float aSeed;
+uniform vec2 uViewport;
+uniform float uScroll;
+uniform float uTravel;
+uniform vec3 uPointer; // x, y in pixels; z is how present the pointer is, 0 to 1
+uniform float uTime;
+uniform float uMotion; // 0 under reduced motion
+uniform float uDpr;
+varying float vNear;
+varying float vLive;
+varying float vRadius;
+
+void main() {
+	float depth = position.z;
+	vec2 p = position.xy;
+
+	// Parallax: far particles follow the scroll at 0.55 of its rate, near ones at the full rate.
+	p.y += ( aAnchor - uScroll ) * mix( 0.55, 1.0, depth );
+	// The Work lanes move sideways with the windows, near ones further.
+	if ( abs( aGroup - ${GROUP.lanes}.0 ) < 0.5 ) p.x -= uTravel * mix( 0.12, 0.42, depth );
+
+	// At rest the field breathes: a pixel or two, each particle on its own phase.
+	float phase = aSeed * 6.2832;
+	p += uMotion * ( 0.6 + depth ) * vec2( sin( uTime * 0.31 + phase ), cos( uTime * 0.23 + phase * 1.7 ) );
+
+	vec2 toPointer = uPointer.xy - p;
+	float distance = length( toPointer );
+	vLive = uPointer.z * ( 1.0 - smoothstep( 44.0, 64.0, distance ) );
+	// A lean towards the pointer, gone by 120px: gravity, not a magnet.
+	p += uMotion * uPointer.z * normalize( toPointer + 0.0001 ) * 5.0 * depth * ( 1.0 - smoothstep( 0.0, 120.0, distance ) );
+
+	vNear = step( 0.66, depth );
+	vRadius = 0.8 + depth * 1.1;
+	gl_Position = vec4( p.x / uViewport.x * 2.0 - 1.0, 1.0 - p.y / uViewport.y * 2.0, 0.0, 1.0 );
+	gl_PointSize = ( vRadius * 2.0 + 2.0 ) * uDpr;
+}
+`;
+
+const FRAGMENT = /* glsl */ `
+uniform vec3 uFar;
+uniform vec3 uNear;
+uniform vec3 uLive;
+uniform float uReveal;
+uniform float uDpr;
+varying float vNear;
+varying float vLive;
+varying float vRadius;
+
+void main() {
+	// A disc of vRadius CSS pixels with a one-pixel soft edge.
+	float fromCentre = length( gl_PointCoord - 0.5 ) * ( vRadius * 2.0 + 2.0 );
+	float alpha = ( 1.0 - smoothstep( vRadius - 0.5, vRadius + 0.5, fromCentre ) ) * uReveal;
+	if ( alpha <= 0.003 ) discard;
+	vec3 colour = mix( mix( uFar, uNear, vNear ), uLive, vLive );
+	gl_FragColor = vec4( colour, alpha );
+}
+`;
+
+export interface FieldColours {
+  far: string;
+  near: string;
+  live: string;
+}
+
+export interface FieldFrame {
+  width: number;
+  height: number;
+  scroll: number;
+  travel: number;
+  time: number;
+  dpr: number;
+  reveal: number;
+  motion: boolean;
+  pointer: { x: number; y: number; presence: number };
+}
+
+/** "#rrggbb" to its three channels, 0 to 1, as written. */
+function channels(hex: string, into: Vector3) {
+  const value = Number.parseInt(hex.trim().replace("#", "").slice(0, 6), 16);
+  if (Number.isNaN(value)) return;
+  into.set(((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255);
+}
+
+export function createFieldMaterial() {
+  const uniforms = {
+    uViewport: { value: new Vector2(1, 1) },
+    uScroll: { value: 0 },
+    uTravel: { value: 0 },
+    uPointer: { value: new Vector3(-9999, -9999, 0) },
+    uTime: { value: 0 },
+    uMotion: { value: 1 },
+    uDpr: { value: 1 },
+    uReveal: { value: 0 },
+    uFar: { value: new Vector3() },
+    uNear: { value: new Vector3() },
+    uLive: { value: new Vector3() },
+  };
+  const material = new ShaderMaterial({
+    vertexShader: VERTEX,
+    fragmentShader: FRAGMENT,
+    uniforms,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+  });
+
+  return {
+    material,
+    setColours(colours: FieldColours) {
+      channels(colours.far, uniforms.uFar.value);
+      channels(colours.near, uniforms.uNear.value);
+      channels(colours.live, uniforms.uLive.value);
+    },
+    update(frame: FieldFrame) {
+      uniforms.uViewport.value.set(frame.width, frame.height);
+      uniforms.uScroll.value = frame.scroll;
+      uniforms.uTravel.value = frame.travel;
+      uniforms.uTime.value = frame.time;
+      uniforms.uDpr.value = frame.dpr;
+      uniforms.uReveal.value = frame.reveal;
+      uniforms.uMotion.value = frame.motion ? 1 : 0;
+      uniforms.uPointer.value.set(frame.pointer.x, frame.pointer.y, frame.pointer.presence);
+    },
+    dispose() {
+      material.dispose();
+    },
+  };
+}

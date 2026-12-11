@@ -303,6 +303,7 @@ test.describe("1440, dark", () => {
     await expect(page.getByRole("heading", { level: 2 })).toHaveText(["About", "Work", "Play", "Contact"]);
     await expect(page.locator("#work").getByRole("heading", { level: 3 })).toHaveText(["Input2PDF", "TabDeep"]);
     await expect(page.getByRole("main")).toHaveCount(1);
+    await expect(page.locator("#play").getByRole("heading", { level: 3 })).toHaveText(["Basketball", "Chess"]);
     await expect(page.locator("#play")).toContainText("[placeholder");
     // Nothing is wider than the page.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1440);

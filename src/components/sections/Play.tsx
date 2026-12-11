@@ -1,13 +1,80 @@
+import type { ReactNode } from "react";
+import { GameSlot } from "@/components/play/GameSlot";
 import { Pending } from "@/components/ui/Pending";
+import { PLAY } from "@/content/play";
 import { Section } from "./Section";
 
-/** Play has a row in the object ledger and an item in the taskbar, and no mockup yet. A titled placeholder until it has one. */
+type Game = keyof typeof PLAY;
+
+/** A game in a window: the same slab and title bar as a Work window, closed until the visitor presses Play. */
+function GameWindow({ game, children }: { game: Game; children: ReactNode }) {
+  const beat = PLAY[game];
+  return (
+    <div data-window={game} className="stone overflow-hidden rounded-lg shadow-stone">
+      <div className="stone flex h-8 items-center justify-between border-b border-line px-4 [--stone:var(--surface-2)]">
+        <span className="type-taskbar">{beat.title}</span>
+        <span className="type-label text-ink-2 uppercase">{beat.tag}</span>
+      </div>
+      <div className="p-4 md:p-6">{children}</div>
+    </div>
+  );
+}
+
+function Words({ game }: { game: Game }) {
+  const beat = PLAY[game];
+  return (
+    <div className="flex flex-col gap-4 md:gap-6">
+      <h3 id={`${game}-title`} className="type-title-2">
+        {beat.title}
+      </h3>
+      <p className="type-body-lg md:max-w-105">
+        <Pending>{beat.line}</Pending>
+      </p>
+      <div className="flex flex-col gap-2">
+        <span className="eyebrow">How to play</span>
+        <p className="type-small text-ink-2 md:max-w-105">{beat.how}</p>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Play: two things Sarmad plays, each one something the visitor can play too.
+ * Basketball is a free throw; chess is a board with an opponent that answers.
+ * Both are quiet until asked: a still frame and a Play button. The field
+ * gathers a shot's arc over the first and carries the board's grid out past
+ * the second.
+ */
 export function Play() {
   return (
     <Section id="play" title="Play">
-      <p className="type-body-lg mt-6 md:mt-12">
-        <Pending>[placeholder: games, and the field as the Beats visualiser]</Pending>
-      </p>
+      <div className="mt-6 flex flex-col gap-16 md:mt-12 md:gap-24">
+        <article
+          aria-labelledby="basketball-title"
+          data-beat="basketball"
+          className="flex flex-col gap-6 md:grid md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:items-center md:gap-20"
+        >
+          <Words game="basketball" />
+          <GameWindow game="basketball">
+            <GameSlot game="basketball" field="arc" />
+          </GameWindow>
+        </article>
+
+        <article
+          aria-labelledby="chess-title"
+          data-beat="chess"
+          className="flex flex-col gap-6 md:grid md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:items-center md:gap-20"
+        >
+          <div className="md:order-2">
+            <Words game="chess" />
+          </div>
+          <div className="mx-auto w-full max-w-140 md:order-1">
+            <GameWindow game="chess">
+              <GameSlot game="chess" field="lattice" />
+            </GameWindow>
+          </div>
+        </article>
+      </div>
     </Section>
   );
 }

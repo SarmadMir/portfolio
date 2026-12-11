@@ -125,6 +125,10 @@ export async function POST(request: Request) {
     }),
   }).catch(() => null);
 
-  if (!sent?.ok) return reply.refuse(502, "send-failed");
+  if (!sent?.ok) {
+    // Status only (0 when the request never got an answer): never the visitor's words or any address.
+    console.error("contact: provider", sent?.status ?? 0);
+    return reply.refuse(502, "send-failed");
+  }
   return reply.ok();
 }

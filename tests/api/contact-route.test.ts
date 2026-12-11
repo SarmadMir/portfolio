@@ -272,3 +272,33 @@ describe("POST /api/contact, body size", () => {
     expect(response.status).toBe(200);
   });
 });
+
+describe("POST /api/contact, provider failures are logged", () => {
+  it("logs the provider's status and nothing the visitor wrote", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      fetchMock.mockResolvedValueOnce(new Response("{}", { status: 422 }));
+      expect((await POST(post(good))).status).toBe(502);
+      expect(spy).toHaveBeenCalledWith("contact: provider", 422);
+      fetchMock.mockRejectedValueOnce(new DOMException("The operation timed out.", "TimeoutError"));
+      await POST(post(good));
+      expect(spy).toHaveBeenCalledTimes(2);
+      const logged = JSON.stringify(spy.mock.calls);
+      for (const secret of ["Ada", "ada@example.com", "engine", "owner@example.test", "site@example.test", "re_test_key"]) {
+        expect(logged, secret).not.toContain(secret);
+      }
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("logs nothing for a success", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await POST(post(good));
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});

@@ -175,9 +175,16 @@ export function stepGame(game: Game, dt: number): StepEvents {
     }
   }
 
-  if (ball.vx > 0 && ball.x + BALL_R > BOARD.x && ball.y > BOARD.y0 && ball.y < BOARD.y1) {
-    ball.x = BOARD.x - BALL_R;
-    ball.vx = -ball.vx * BOARD.restitution;
+  // The board is solid on both faces. From the front the ball is moving right and its right edge
+  // reaches the board; from behind it was wholly past the board last step and now its left edge is not.
+  if (ball.y > BOARD.y0 && ball.y < BOARD.y1) {
+    if (ball.vx > 0 && ball.x + BALL_R > BOARD.x && prevX - BALL_R < BOARD.x) {
+      ball.x = BOARD.x - BALL_R;
+      ball.vx = -ball.vx * BOARD.restitution;
+    } else if (ball.vx < 0 && ball.x - BALL_R < BOARD.x && prevX + BALL_R > BOARD.x) {
+      ball.x = BOARD.x + BALL_R;
+      ball.vx = -ball.vx * BOARD.restitution;
+    }
   }
   bounceOffCircle(ball, RIM.frontX, RIM.y, RIM.tipR, RIM.restitution);
   bounceOffCircle(ball, RIM.backX, RIM.y, RIM.tipR, RIM.restitution);

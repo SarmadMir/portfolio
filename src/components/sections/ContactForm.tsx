@@ -1,19 +1,8 @@
 "use client";
 
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type FocusEvent,
-  type FormEvent,
-} from "react";
+import { useEffect, useId, useRef, useState, type FocusEvent, type FormEvent } from "react";
 import { Pending } from "@/components/ui/Pending";
-import {
-  validateContact,
-  type ContactErrors,
-  type ContactValues,
-} from "@/lib/contact";
+import { validateContact, type ContactErrors, type ContactValues } from "@/lib/contact";
 
 type Status = "idle" | "sending" | "sent" | "failed" | "limited";
 
@@ -37,12 +26,9 @@ export function ContactForm() {
     if (status === "sent") sentRef.current?.focus();
   }, [status]);
 
-  const set = (field: keyof ContactValues, value: string) =>
-    setValues((current) => ({ ...current, [field]: value }));
+  const set = (field: keyof ContactValues, value: string) => setValues((current) => ({ ...current, [field]: value }));
 
-  const checkOnBlur = (
-    event: FocusEvent<HTMLInputElement | HTMLTextAreaElement>,
-  ) => {
+  const checkOnBlur = (event: FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const field = event.currentTarget.name as keyof ContactValues;
     const message = validateContact(values)[field];
     setErrors((current) => {
@@ -57,13 +43,9 @@ export function ContactForm() {
     event.preventDefault();
     const found = validateContact(values);
     setErrors(found);
-    const firstInvalid = (["name", "email", "message"] as const).find(
-      (field) => found[field],
-    );
+    const firstInvalid = (["name", "email", "message"] as const).find((field) => found[field]);
     if (firstInvalid) {
-      event.currentTarget
-        .querySelector<HTMLElement>(`[name="${firstInvalid}"]`)
-        ?.focus();
+      event.currentTarget.querySelector<HTMLElement>(`[name="${firstInvalid}"]`)?.focus();
       return;
     }
     setStatus("sending");
@@ -73,13 +55,10 @@ export function ContactForm() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...values, company }),
     }).catch(() => null);
-    setStatus(
-      response?.ok ? "sent" : response?.status === 429 ? "limited" : "failed",
-    );
+    setStatus(response?.ok ? "sent" : response?.status === 429 ? "limited" : "failed");
   };
 
-  const describedBy = (field: keyof ContactValues) =>
-    errors[field] ? `${id}-${field}-error` : undefined;
+  const describedBy = (field: keyof ContactValues) => (errors[field] ? `${id}-${field}-error` : undefined);
   const error = (field: keyof ContactValues) =>
     errors[field] ? (
       <p id={`${id}-${field}-error`} className="type-small text-negative">
@@ -93,12 +72,7 @@ export function ContactForm() {
     <>
       <div role="status">
         {sent ? (
-          <div
-            ref={sentRef}
-            tabIndex={-1}
-            data-contact-result
-            className="flex flex-col gap-2 outline-none"
-          >
+          <div ref={sentRef} tabIndex={-1} data-contact-result className="flex flex-col gap-2 outline-none">
             <p className="type-title-3 text-positive">Sent</p>
             <p className="type-small">
               <Pending>[placeholder: reply time]</Pending>
@@ -173,12 +147,7 @@ export function ContactForm() {
           <div aria-hidden className="hidden">
             <label>
               Company
-              <input
-                name="company"
-                type="text"
-                tabIndex={-1}
-                autoComplete="off"
-              />
+              <input name="company" type="text" tabIndex={-1} autoComplete="off" />
             </label>
           </div>
 
@@ -202,20 +171,12 @@ export function ContactForm() {
           </div>
 
           {status === "failed" ? (
-            <p
-              data-contact-result
-              role="alert"
-              className="type-small text-negative"
-            >
+            <p data-contact-result role="alert" className="type-small text-negative">
               Could not send. <Pending>[placeholder: email]</Pending>
             </p>
           ) : null}
           {status === "limited" ? (
-            <p
-              data-contact-result
-              role="alert"
-              className="type-small text-negative"
-            >
+            <p data-contact-result role="alert" className="type-small text-negative">
               Too many messages from here. Try again in a few minutes.
             </p>
           ) : null}

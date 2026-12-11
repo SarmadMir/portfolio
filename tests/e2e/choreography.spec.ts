@@ -459,3 +459,42 @@ test.describe("reduced motion", () => {
     expect(await page.locator("[data-signature] path").evaluate((el) => getComputedStyle(el).strokeDashoffset)).toBe("0px");
   });
 });
+
+test.describe("Work's hint and the docked label, 1440 with motion", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, colorScheme: "dark" });
+  const hint = (page: Page) => page.locator("[data-work-hint]").evaluate((el) => getComputedStyle(el).opacity);
+
+  test('"Scroll to travel" fades out when the strip reaches its end and comes back as it is scrolled back', async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("#work")).toHaveAttribute("data-current", "input2pdf");
+    const start = await sectionTop(page, "work");
+    await scrollTo(page, start + 400);
+    await expect.poll(() => hint(page)).toBe("1");
+    await scrollTo(page, start + 800);
+    await expect.poll(() => hint(page)).toBe("0");
+    await scrollTo(page, start + 1000);
+    await expect.poll(() => hint(page)).toBe("0");
+    await scrollTo(page, start + 400);
+    await expect.poll(() => hint(page)).toBe("1");
+  });
+
+  test("the docked section name in the pill is ink-2, not ink-3 at label size", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("#work")).toHaveAttribute("data-current", "input2pdf");
+    await scrollTo(page, (await sectionTop(page, "work")) + 100);
+    await page.mouse.move(700, 600);
+    await expect(page.getByRole("navigation", { name: "Primary" })).toHaveAttribute("data-state", "pill");
+    const eyebrow = page.locator("[data-dock-eyebrow]");
+    await expect(eyebrow).toBeVisible();
+    expect(await eyebrow.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(167, 163, 155)");
+  });
+});
+
+test.describe("reduced motion: the hint", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, colorScheme: "dark", reducedMotion: "reduce" });
+
+  test('nothing travels, so there is no "Scroll to travel" to show', async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("[data-work-hint]")).toBeHidden();
+  });
+});

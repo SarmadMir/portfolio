@@ -46,3 +46,19 @@
     top: calc(var(--spacing) * 16);
   }
 }
+
+/*
+ * The hint "Scroll to travel" fades out over duration-base on ease-standard
+ * when the strip reaches its end (work-travel.ts sets data-travel-end on the
+ * stage) and returns when the visitor scrolls back. Under reduced motion the
+ * progress row is not drawn at all, so there is no hint to keep in step.
+ */
+@media (min-width: 64rem) and (prefers-reduced-motion: no-preference) {
+  [data-work-hint] {
+    transition: opacity var(--duration-base) var(--ease-standard);
+  }
+
+  [data-work-stage][data-travel-end] [data-work-hint] {
+    opacity: 0;
+  }
+}

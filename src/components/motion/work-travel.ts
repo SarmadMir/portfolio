@@ -4,6 +4,8 @@ import { counter, focusOf, scrollForWindow, windowAt } from "./travel-state";
 
 /** A window that is not in focus stands at the design's 70%: a scrim of ground at the other 30% lies over it. */
 const SCRIM = 0.3;
+/** Progress at which the strip counts as at its end (scrub makes 1 exact only on arrival). */
+const END = 0.995;
 
 /**
  * Work, wide frame: the stage holds still (position: sticky, with the travel
@@ -49,6 +51,9 @@ export function workTravel(scrollTo: (top: number) => void): () => void {
       slot.style.setProperty("--dim", (SCRIM * (1 - focusOf(progress, index, total))).toFixed(3));
     });
     if (bar) bar.style.scale = `${progress} 1`;
+    // Once the strip has reached its end the hint has nothing left to say; work.css fades it.
+    if (progress >= END) stage.dataset.travelEnd = "";
+    else delete stage.dataset.travelEnd;
     const index = windowAt(progress, total);
     if (index === current) return;
     current = index;
@@ -115,6 +120,7 @@ export function workTravel(scrollTo: (top: number) => void): () => void {
     if (bar) bar.style.scale = "";
     if (count) count.textContent = restingCount;
     delete section.dataset.current;
+    delete stage.dataset.travelEnd;
     fieldSignals.travel = 0;
     fieldSignals.pin = undefined;
     relayoutField();

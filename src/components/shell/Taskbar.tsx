@@ -21,6 +21,7 @@ import { gsap } from "@/lib/motion/gsap";
 import { prefersReducedMotion, useReducedMotion } from "@/lib/motion/useReducedMotion";
 import { FLIP_PROPS, RESTING_APEX, bendMark, isTravelling, record, rebased, setLens, shellMotion, travelLens, type BarSnapshot, type LensBox } from "./motion";
 import { currentSection, dockFor, isPastHero, keyTarget, lensTarget, smallBarShown, type SectionTop } from "./taskbar-state";
+import { WORK_WINDOW_EVENT } from "@/components/motion/work-window";
 
 /** The frames' dividing line: the top bar from here up, the bottom bar below. */
 const WIDE_QUERY = "(min-width: 768px)";
@@ -41,9 +42,11 @@ const isWide = () => window.matchMedia(WIDE_QUERY).matches;
 function subscribeScroll(onChange: () => void): () => void {
   window.addEventListener("scroll", onChange, { passive: true });
   window.addEventListener("resize", onChange, { passive: true });
+  window.addEventListener(WORK_WINDOW_EVENT, onChange);
   return () => {
     window.removeEventListener("scroll", onChange);
     window.removeEventListener("resize", onChange);
+    window.removeEventListener(WORK_WINDOW_EVENT, onChange);
   };
 }
 

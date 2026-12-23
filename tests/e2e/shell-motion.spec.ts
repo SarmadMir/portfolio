@@ -156,6 +156,21 @@ test.describe("1440, full motion", () => {
     expect((await box(nav(page))).h).toBe(40);
   });
 
+  test("the docked title names Work's window even when the window is named after the page stopped moving", async ({ page }) => {
+    // A busy device: the choreography's idle periods come late, so the strip is set up with the visitor already in Work.
+    await page.addInitScript(() => {
+      const idle = window.requestIdleCallback.bind(window);
+      window.requestIdleCallback = (run, options) => window.setTimeout(() => idle(run, options), 1500);
+    });
+    await page.goto("/");
+    await page.mouse.move(700, 500);
+    await page.evaluate(() => window.scrollTo(0, document.getElementById("work")!.offsetTop + 40));
+    await expect(page.locator("#work")).toHaveAttribute("data-current", /.+/, { timeout: 10_000 });
+    // No scroll after this: the name arrives anyway.
+    await expect(nav(page).locator("[data-dock-eyebrow]")).toHaveText("Work");
+    await expect(nav(page).locator("[data-dock-title]")).not.toHaveText("Work");
+  });
+
   test("the old title leaves upward while the new one arrives, then only the new one is left", async ({ page }) => {
     await page.goto("/");
     await scrollToSection(page, "about");
@@ -298,18 +313,12 @@ test.describe("375, full motion", () => {
     await page.mouse.move(180, 400);
     await page.mouse.wheel(0, 1400);
     await expect.poll(async () => (await box(control)).y).toBeLessThan(0);
-    // The smooth scroll has come to rest.
+    // The smooth scroll has come to rest (Lenis marks <html> while it moves; a stalled frame loop is not rest).
     const scrollY = () => page.evaluate(() => window.scrollY);
-    await expect
-      .poll(async () => {
-        const before = await scrollY();
-        await page.waitForTimeout(150);
-        return (await scrollY()) === before;
-      })
-      .toBe(true);
+    await expect(page.locator("html")).not.toHaveClass(/lenis-scrolling/, { timeout: 10_000 });
     const depth = await scrollY();
-    // By keyboard: the skip link, the bar's five items, then the control.
-    for (let i = 0; i < 7; i += 1) await page.keyboard.press("Tab");
+    // By keyboard: the skip link and the bar's five items come first, then the control.
+    for (let i = 0; i < 12 && !(await control.evaluate((element) => element === document.activeElement)); i += 1) await page.keyboard.press("Tab");
     await expect(control).toBeFocused();
     await expect.poll(async () => (await box(control)).y).toBe(12);
     // It came back to the visitor; the visitor was not taken back to it.

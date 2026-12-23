@@ -1,6 +1,7 @@
 import { fieldSignals, relayoutField } from "@/components/field/signals";
 import { gsap } from "@/lib/motion/gsap";
 import { counter, focusOf, scrollForWindow, windowAt } from "./travel-state";
+import { WORK_WINDOW_EVENT } from "./work-window";
 
 /** A window that is not in focus stands at the design's 70%: a scrim of ground at the other 30% lies over it. */
 const SCRIM = 0.3;
@@ -60,6 +61,7 @@ export function workTravel(scrollTo: (top: number) => void): () => void {
     if (count) count.textContent = counter(index, total);
     // The taskbar's docked title reads this.
     section.dataset.current = windows[index]?.dataset.window ?? "";
+    window.dispatchEvent(new Event(WORK_WINDOW_EVENT));
   };
 
   // A browser that does not apply the stylesheet's reservation gets the same thing here:
@@ -120,6 +122,7 @@ export function workTravel(scrollTo: (top: number) => void): () => void {
     if (bar) bar.style.scale = "";
     if (count) count.textContent = restingCount;
     delete section.dataset.current;
+    window.dispatchEvent(new Event(WORK_WINDOW_EVENT));
     delete stage.dataset.travelEnd;
     fieldSignals.travel = 0;
     fieldSignals.pin = undefined;

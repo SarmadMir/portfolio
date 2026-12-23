@@ -227,6 +227,19 @@ describe("POST /api/contact, a form post (no script)", () => {
     goes(await POST(form(good)), "/contact/not-sent");
   });
 
+  it("redirects a body that is too large, or a malformed length, to not-sent rather than showing JSON", async () => {
+    const declared = form(good);
+    declared.headers.set("content-length", String(20 * 1024 * 1024));
+    goes(await POST(declared), "/contact/not-sent");
+    const malformed = form(good);
+    malformed.headers.set("content-length", "abc");
+    goes(await POST(malformed), "/contact/not-sent");
+    const big = form({ ...good, message: "x".repeat(17 * 1024) });
+    big.headers.delete("content-length");
+    goes(await POST(big), "/contact/not-sent");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("still refuses a foreign or missing Origin with 403", async () => {
     for (const origin of [null, "https://evil.example"]) expect((await POST(form(good, { origin }))).status, String(origin)).toBe(403);
     expect(fetchMock).not.toHaveBeenCalled();
@@ -242,13 +255,16 @@ describe("POST /api/contact, a form post (no script)", () => {
 describe("POST /api/contact, body size", () => {
   const big = "x".repeat(17 * 1024);
 
+  // JSON callers get the status; a form post gets the not-sent page (303), tested with the form posts.
+  const refused = (type: string) => (type === "application/json" ? 413 : 303);
+
   it("answers 413 before parsing when content-length is over 16 KB", async () => {
     for (const type of ["application/json", "application/x-www-form-urlencoded"]) {
       const request = post(good, { type });
       request.headers.set("content-length", String(20 * 1024 * 1024));
       const json = vi.spyOn(request, "json");
       const read = vi.spyOn(request, "text");
-      expect((await POST(request)).status, type).toBe(413);
+      expect((await POST(request)).status, type).toBe(refused(type));
       expect(json).not.toHaveBeenCalled();
       expect(read).not.toHaveBeenCalled();
     }
@@ -262,7 +278,7 @@ describe("POST /api/contact, body size", () => {
     ]) {
       const request = post(null, { type, raw });
       request.headers.delete("content-length");
-      expect((await POST(request)).status, type).toBe(413);
+      expect((await POST(request)).status, type).toBe(refused(type));
     }
     expect(fetchMock).not.toHaveBeenCalled();
   });

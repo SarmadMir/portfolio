@@ -18,7 +18,8 @@ export default function NotSent() {
         </Link>
       }
     >
-      Your message did not go through. It needs a name, a valid email and a message. Use your browser&apos;s Back button to keep what you typed.
+      Your message did not go through. It needs a name, a valid email and a message; if all three were there, try again in a few minutes.
+      Your browser&apos;s Back button keeps what you typed.
     </StatusPage>
   );
 }

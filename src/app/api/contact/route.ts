@@ -101,12 +101,13 @@ export async function POST(request: Request) {
   // Size before anything is parsed: the declared length first, then the bytes as they arrive (a missing
   // or false content-length must not let a large body through, and a chunked one is never buffered whole).
   const declared = request.headers.get("content-length");
+  // A form post is answered with the not-sent page, never raw JSON.
   if (declared !== null) {
-    if (!/^\d+$/.test(declared)) return fail(400, "invalid");
-    if (Number(declared) > MAX_BODY_BYTES) return fail(413, "too-large");
+    if (!/^\d+$/.test(declared)) return reply.refuse(400, "invalid");
+    if (Number(declared) > MAX_BODY_BYTES) return reply.refuse(413, "too-large");
   }
   const raw = await readLimited(request, MAX_BODY_BYTES);
-  if (raw === null) return fail(413, "too-large");
+  if (raw === null) return reply.refuse(413, "too-large");
 
   let body: Record<string, unknown>;
   if (asForm) {

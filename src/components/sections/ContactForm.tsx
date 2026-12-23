@@ -13,7 +13,8 @@ const EMPTY: ContactValues = { name: "", email: "", message: "" };
  * border plus a sentence that says how to fix it. Sending disables the
  * button; Sent replaces the form and takes focus (the form, with the focused button, is gone),
  * in the room the form had, so the section does not close up under the visitor;
- * a failure says so and leaves the message intact. One live region stays mounted from the
+ * a failure says so and leaves the message intact. Without script the form posts to the endpoint
+ * itself, which answers with a redirect to /contact/sent or /contact/not-sent. One live region stays mounted from the
  * start so that the result is announced when it arrives.
  */
 export function ContactForm() {
@@ -87,7 +88,7 @@ export function ContactForm() {
         ) : null}
       </div>
       {sent ? null : (
-        <form noValidate onSubmit={send} className="flex flex-col gap-4">
+        <form method="post" action="/api/contact" noValidate onSubmit={send} className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
             <label htmlFor={`${id}-name`} className="type-small text-ink-2">
               Name

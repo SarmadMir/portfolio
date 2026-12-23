@@ -88,7 +88,7 @@ describe("POST /api/contact", () => {
   });
 
   it("refuses anything but JSON with 415", async () => {
-    for (const type of ["text/plain", "application/x-www-form-urlencoded", null]) {
+    for (const type of ["text/plain", "multipart/form-data; boundary=x", null]) {
       const response = await POST(post(good, { type, raw: JSON.stringify(good) }));
       expect(response.status, String(type)).toBe(415);
     }
@@ -181,5 +181,153 @@ describe("POST /api/contact", () => {
     const sent = JSON.parse(fetchMock.mock.calls[0][1].body);
     expect(sent.subject).not.toMatch(/[\r\n]/);
     expect(sent.subject).toBe("sarmadmir.dev · Ada Bcc: victim@example.com X: y");
+  });
+});
+
+describe("POST /api/contact, a form post (no script)", () => {
+  const form = (fields: Record<string, string>, init: { origin?: string | null; type?: string; ip?: string } = {}) => {
+    const headers = new Headers({ "content-type": init.type ?? "application/x-www-form-urlencoded", "x-forwarded-for": init.ip ?? nextIp() });
+    const origin = init.origin === undefined ? ORIGIN : init.origin;
+    if (origin !== null) headers.set("origin", origin);
+    return new Request(`${ORIGIN}/api/contact`, { method: "POST", headers, body: new URLSearchParams(fields).toString() });
+  };
+  const goes = (response: Response, location: string) => {
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe(location);
+  };
+
+  it("sends a valid message and redirects to /contact/sent", async () => {
+    goes(await POST(form({ ...good, company: "" })), "/contact/sent");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ reply_to: "ada@example.com", subject: "sarmadmir.dev · Ada Lovelace" });
+  });
+
+  it("accepts a charset on the content type", async () => {
+    goes(await POST(form(good, { type: "application/x-www-form-urlencoded; charset=UTF-8" })), "/contact/sent");
+  });
+
+  it("redirects invalid fields to /contact/not-sent without sending", async () => {
+    goes(await POST(form({ name: "", email: "nope", message: "" })), "/contact/not-sent");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("answers a honeypot hit as a success without sending", async () => {
+    goes(await POST(form({ ...good, company: "Acme" })), "/contact/sent");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("redirects to not-sent when the keys are not set, the address is limited or the provider fails", async () => {
+    vi.stubEnv("RESEND_API_KEY", "");
+    goes(await POST(form(good)), "/contact/not-sent");
+    vi.stubEnv("RESEND_API_KEY", "re_test_key");
+    const address = nextIp();
+    for (let i = 0; i < 5; i++) goes(await POST(form(good, { ip: address })), "/contact/sent");
+    goes(await POST(form(good, { ip: address })), "/contact/not-sent");
+    fetchMock.mockResolvedValueOnce(new Response("{}", { status: 500 }));
+    goes(await POST(form(good)), "/contact/not-sent");
+  });
+
+  it("still refuses a foreign or missing Origin with 403", async () => {
+    for (const origin of [null, "https://evil.example"]) expect((await POST(form(good, { origin }))).status, String(origin)).toBe(403);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("still refuses other content types with 415", async () => {
+    for (const type of ["text/plain", "multipart/form-data; boundary=x"]) {
+      expect((await POST(form(good, { type }))).status, type).toBe(415);
+    }
+  });
+});
+
+describe("POST /api/contact, body size", () => {
+  const big = "x".repeat(17 * 1024);
+
+  it("answers 413 before parsing when content-length is over 16 KB", async () => {
+    for (const type of ["application/json", "application/x-www-form-urlencoded"]) {
+      const request = post(good, { type });
+      request.headers.set("content-length", String(20 * 1024 * 1024));
+      const json = vi.spyOn(request, "json");
+      const read = vi.spyOn(request, "text");
+      expect((await POST(request)).status, type).toBe(413);
+      expect(json).not.toHaveBeenCalled();
+      expect(read).not.toHaveBeenCalled();
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("answers 413 when the text is over 16 KB although content-length is missing", async () => {
+    for (const [type, raw] of [
+      ["application/json", JSON.stringify({ ...good, message: big })],
+      ["application/x-www-form-urlencoded", new URLSearchParams({ ...good, message: big }).toString()],
+    ]) {
+      const request = post(null, { type, raw });
+      request.headers.delete("content-length");
+      expect((await POST(request)).status, type).toBe(413);
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("stops reading a streamed body over 16 KB that declares no length, and cancels the stream", async () => {
+    let cancelled = false;
+    let pulled = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1;
+        controller.enqueue(new TextEncoder().encode("a".repeat(4096)));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const headers = new Headers({ origin: ORIGIN, "content-type": "application/json", "x-forwarded-for": nextIp() });
+    const request = new Request(`${ORIGIN}/api/contact`, { method: "POST", headers, body: stream, duplex: "half" } as RequestInit);
+    expect((await POST(request)).status).toBe(413);
+    expect(cancelled).toBe(true);
+    expect(pulled).toBeLessThan(20);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("answers 400 to a content-length that is not a non-negative integer", async () => {
+    for (const value of ["abc", "-5", "1.5", "", "12abc", "1e3"]) {
+      const request = post(good);
+      request.headers.set("content-length", value);
+      expect((await POST(request)).status, value).toBe(400);
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("still takes a body just under the limit", async () => {
+    const response = await POST(post({ ...good, padding: "y".repeat(8 * 1024) }));
+    expect(response.status).toBe(200);
+  });
+});
+
+describe("POST /api/contact, provider failures are logged", () => {
+  it("logs the provider's status and nothing the visitor wrote", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      fetchMock.mockResolvedValueOnce(new Response("{}", { status: 422 }));
+      expect((await POST(post(good))).status).toBe(502);
+      expect(spy).toHaveBeenCalledWith("contact: provider", 422);
+      fetchMock.mockRejectedValueOnce(new DOMException("The operation timed out.", "TimeoutError"));
+      await POST(post(good));
+      expect(spy).toHaveBeenCalledTimes(2);
+      const logged = JSON.stringify(spy.mock.calls);
+      for (const secret of ["Ada", "ada@example.com", "engine", "owner@example.test", "site@example.test", "re_test_key"]) {
+        expect(logged, secret).not.toContain(secret);
+      }
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("logs nothing for a success", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await POST(post(good));
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

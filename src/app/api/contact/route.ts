@@ -1,4 +1,4 @@
-import { validateContact, type ContactValues } from "@/lib/contact";
+import { validateContact, type ContactErrors, type ContactValues } from "@/lib/contact";
 import { createRateLimiter } from "@/lib/rate-limit";
 
 /**
@@ -7,8 +7,12 @@ import { createRateLimiter } from "@/lib/rate-limit";
  * are not set the form reports that it could not send. The site owner's
  * address never reaches the browser.
  *
+ * Two kinds of caller. The page's script posts JSON and gets JSON back. The
+ * form itself posts urlencoded when scripts are off (or have not loaded yet);
+ * that gets a 303 to /contact/sent or /contact/not-sent, with the same checks.
+ *
  * Abuse control, in the order a request meets it: the Origin must be this
- * site's own, the body must be JSON, the fields must be valid, and one
+ * site's own, the body must be JSON or a form, the fields must be valid, and one
  * address may send five messages in ten minutes. That last limit lives in
  * this instance's memory, so it is per instance (a cold start forgets it):
  * the deploy should add a Vercel Firewall rate-limit rule on /api/contact.
@@ -16,9 +20,25 @@ import { createRateLimiter } from "@/lib/rate-limit";
 
 const limiter = createRateLimiter({ limit: 5, windowMs: 10 * 60 * 1000 });
 const PROVIDER_TIMEOUT_MS = 8000;
+/** A message is a few hundred characters; nothing this form sends comes near 16 KB. */
+const MAX_BODY_BYTES = 16 * 1024;
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");
 const fail = (status: number, error: string, headers?: HeadersInit) => Response.json({ ok: false, error }, { status, headers });
+
+/** How a request wants to be answered: JSON for the page's script, a redirect for a plain form post. */
+type Reply = { ok: () => Response; refuse: (status: number, error: string, headers?: HeadersInit) => Response; invalid: (errors: ContactErrors) => Response };
+const json: Reply = {
+  ok: () => Response.json({ ok: true }),
+  refuse: fail,
+  invalid: (errors) => Response.json({ ok: false, error: "invalid", errors }, { status: 400 }),
+};
+const redirect = (to: string) => new Response(null, { status: 303, headers: { Location: to } });
+const page: Reply = {
+  ok: () => redirect("/contact/sent"),
+  refuse: () => redirect("/contact/not-sent"),
+  invalid: () => redirect("/contact/not-sent"),
+};
 
 /**
  * Whether the request comes from one of this site's own pages: the host in Origin is the host the
@@ -44,36 +64,79 @@ function clientAddress(request: Request) {
   return forwarded || request.headers.get("x-real-ip")?.trim() || "unknown";
 }
 
+/** The body as text, or null (and the stream cancelled) as soon as it passes `limit` bytes. */
+async function readLimited(request: Request, limit: number): Promise<string | null> {
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > limit) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let at = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
 export async function POST(request: Request) {
   // A browser always sends Origin on a cross-site POST. Only this site's own pages may use the endpoint.
   if (!sameSite(request)) return fail(403, "forbidden");
-  // Not JSON means not this site's form (a no-cors form post can only be text/plain, urlencoded or multipart).
-  if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return fail(415, "unsupported");
+  // Only this site's own form can send these: JSON from its script, urlencoded from the form itself.
+  const type = request.headers.get("content-type")?.toLowerCase() ?? "";
+  const asForm = type.startsWith("application/x-www-form-urlencoded");
+  if (!asForm && !type.startsWith("application/json")) return fail(415, "unsupported");
+  const reply = asForm ? page : json;
 
-  let parsed: unknown;
-  try {
-    parsed = await request.json();
-  } catch {
-    return fail(400, "invalid");
+  // Size before anything is parsed: the declared length first, then the bytes as they arrive (a missing
+  // or false content-length must not let a large body through, and a chunked one is never buffered whole).
+  const declared = request.headers.get("content-length");
+  if (declared !== null) {
+    if (!/^\d+$/.test(declared)) return fail(400, "invalid");
+    if (Number(declared) > MAX_BODY_BYTES) return fail(413, "too-large");
   }
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return fail(400, "invalid");
-  const body = parsed as Record<string, unknown>;
+  const raw = await readLimited(request, MAX_BODY_BYTES);
+  if (raw === null) return fail(413, "too-large");
+
+  let body: Record<string, unknown>;
+  if (asForm) {
+    body = Object.fromEntries(new URLSearchParams(raw));
+  } else {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return fail(400, "invalid");
+    }
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return fail(400, "invalid");
+    body = parsed as Record<string, unknown>;
+  }
 
   // A field people never see. Whatever fills it is not a person: answer as if it went through.
-  if (text(body.company) !== "") return Response.json({ ok: true });
+  if (text(body.company) !== "") return reply.ok();
 
   const values: ContactValues = { name: text(body.name), email: text(body.email), message: text(body.message) };
   const errors = validateContact(values);
-  if (Object.keys(errors).length > 0) return Response.json({ ok: false, error: "invalid", errors }, { status: 400 });
+  if (Object.keys(errors).length > 0) return reply.invalid(errors);
 
   const key = process.env.RESEND_API_KEY;
   const from = process.env.RESEND_FROM_EMAIL;
   const to = process.env.CONTACT_TO_EMAIL;
-  if (!key || !from || !to) return fail(503, "not-configured");
+  if (!key || !from || !to) return reply.refuse(503, "not-configured");
 
   const address = clientAddress(request);
   const wait = limiter.retryAfter(address);
-  if (wait > 0) return fail(429, "rate-limited", { "Retry-After": String(wait) });
+  if (wait > 0) return reply.refuse(429, "rate-limited", { "Retry-After": String(wait) });
   limiter.record(address);
 
   // The name goes into a header-like line: a line break in it must not start another.
@@ -91,6 +154,10 @@ export async function POST(request: Request) {
     }),
   }).catch(() => null);
 
-  if (!sent?.ok) return fail(502, "send-failed");
-  return Response.json({ ok: true });
+  if (!sent?.ok) {
+    // Status only (0 when the request never got an answer): never the visitor's words or any address.
+    console.error("contact: provider", sent?.status ?? 0);
+    return reply.refuse(502, "send-failed");
+  }
+  return reply.ok();
 }

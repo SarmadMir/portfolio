@@ -69,6 +69,20 @@ for (const [label, viewport] of [
       await expect(beat.getByText("MADE 00 · SHOTS 00")).toBeVisible();
     });
 
+    test("basketball: an arrow key puts the aim in the live region", async ({ page }) => {
+      await page.goto("/");
+      await bring(page, "basketball");
+      const beat = page.locator('[data-beat="basketball"]');
+      await beat.getByRole("button", { name: "Play basketball" }).click();
+      await expect(beat.locator("canvas")).toBeFocused();
+      const live = beat.locator('[aria-live="polite"]');
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("ArrowRight");
+      await expect(live).toHaveText("Angle 54 degrees, power 88 percent");
+      await page.keyboard.press("ArrowUp");
+      await expect(live).toContainText("Angle");
+    });
+
     test("chess: a pawn moves, Black answers, Reset puts the pieces back", async ({ page }) => {
       await page.goto("/");
       await bring(page, "chess");

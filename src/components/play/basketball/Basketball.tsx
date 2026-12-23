@@ -12,6 +12,7 @@ import {
   advance,
   aimFromDrag,
   aimFromKeys,
+  aimText,
   createGame,
   previewArc,
   resetGame,
@@ -25,6 +26,8 @@ const MIN_POWER = 0.2;
 const DEFAULT_ANGLE = 50;
 const DEFAULT_POWER = 0.88;
 const MAX_DPR = 2;
+/** Quiet time after the last arrow key before the aim is spoken, so holding a key does not flood the region. */
+const AIM_ANNOUNCE_MS = 400;
 
 const ARIA_LABEL =
   "Basketball free throw. Drag back from the ball and release to shoot, or use the arrow keys to aim, space to shoot and R to reset.";
@@ -136,7 +139,16 @@ export default function Basketball({ started, onLive }: GameProps) {
       };
     }
 
+    // The aim is announced once the keys go quiet; a result, a shot or a reset cancels a pending one.
+    let aimTimer: ReturnType<typeof setTimeout> | undefined;
+    const cancelAim = () => clearTimeout(aimTimer);
+    const announceAim = () => {
+      cancelAim();
+      aimTimer = setTimeout(() => setAnnouncement(aimText(aim.angleDeg, aim.power)), AIM_ANNOUNCE_MS);
+    };
+
     const publish = (message: string) => {
+      cancelAim();
       setScore({ made: tally.made, shots: tally.shots });
       setAnnouncement(message);
     };
@@ -145,6 +157,7 @@ export default function Basketball({ started, onLive }: GameProps) {
       aim.drag = null;
       aim.dragging = false;
       if (!chosen || chosen.speed < MIN_SPEED) return;
+      cancelAim();
       if (shoot(game, chosen.vx, chosen.vy)) {
         tally.shots += 1;
         aim.keys = false;
@@ -216,6 +229,7 @@ export default function Basketball({ started, onLive }: GameProps) {
       aim.angleDeg = Math.min(85, Math.max(5, aim.angleDeg));
       aim.power = Math.min(1, Math.max(MIN_POWER, aim.power));
       aim.keys = true;
+      announceAim();
     };
 
     canvas.addEventListener("pointerdown", onPointerDown);
@@ -269,6 +283,7 @@ export default function Basketball({ started, onLive }: GameProps) {
     sync();
 
     return () => {
+      cancelAim();
       running = false;
       cancelAnimationFrame(raf);
       visibility.disconnect();

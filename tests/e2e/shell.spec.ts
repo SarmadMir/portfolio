@@ -329,12 +329,17 @@ test.describe("the cursor's dot: 1440, a mouse", () => {
 });
 
 test.describe("the cursor's dot: where it does not belong", () => {
-  test("a finger never brings it", async ({ browser }) => {
+  test("a finger never brings it, and takes away what a mouse brought", async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
     await pastBoot(context);
     const page = await context.newPage();
     await page.goto("/");
+    // First that the dot is listening at all: a mouse brings it.
+    await mouseOnPage(page, 180, 400);
+    await expect(dot(page)).not.toHaveAttribute("data-cursor", "hidden");
     await page.touchscreen.tap(180, 300);
+    await expect(dot(page)).toHaveAttribute("data-cursor", "hidden");
+    await page.touchscreen.tap(200, 500);
     await page.waitForTimeout(200);
     await expect(dot(page)).toHaveAttribute("data-cursor", "hidden");
     await context.close();
@@ -345,7 +350,10 @@ test.describe("the cursor's dot: where it does not belong", () => {
     await pastBoot(context);
     const page = await context.newPage();
     await page.goto("/");
+    // The page has hydrated and every idle setup has run: a dot that would follow would be following by now.
+    await expect(page.locator("html")).toHaveAttribute("data-choreography", "3", { timeout: 10_000 });
     await page.mouse.move(900, 500);
+    await page.mouse.move(700, 400, { steps: 4 });
     await page.waitForTimeout(200);
     await expect(dot(page)).toHaveAttribute("data-cursor", "hidden");
     await context.close();

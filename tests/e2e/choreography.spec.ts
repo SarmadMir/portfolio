@@ -229,6 +229,8 @@ test.describe("1440, motion on", () => {
 
   test("arriving leaves nothing behind: an element that has arrived keeps its own transitions, undelayed", async ({ page }) => {
     await page.goto("/");
+    // Arrivals are set up in an idle period: scrolled to before then, About is already there and rightly does not arrive.
+    await expect(page.locator("html")).toHaveAttribute("data-reveals", "");
     const card = page.locator("[data-card]");
     const row = page.locator("#about [data-reveal-stagger] > *").nth(2);
     const own = (target: typeof card) => target.evaluate((el) => ({ property: getComputedStyle(el).transitionProperty, delay: getComputedStyle(el).transitionDelay }));
@@ -464,7 +466,8 @@ test.describe("375 and reduced motion: nothing folds", () => {
       await pastBoot(context);
       const page = await context.newPage();
       await page.goto("/");
-      await page.waitForTimeout(1500);
+      // Every part of the choreography has had its idle period: whatever would fold has been set up by now.
+      await expect(page.locator("html")).toHaveAttribute("data-choreography", "3", { timeout: 10_000 });
       await page.evaluate(() => window.scrollTo(0, document.getElementById("contact")!.offsetTop - window.innerHeight * 0.9));
       await page.waitForTimeout(400);
       expect(await page.locator("[data-fold]").evaluate((element) => getComputedStyle(element).transform)).toBe("none");

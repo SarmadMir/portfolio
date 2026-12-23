@@ -45,6 +45,18 @@ export function Choreography() {
     return () => cancelIdle(handle);
   }, [parts]);
 
+  // Says how far the setup has come (motion or not), from the first idle period: never in the hydration task.
+  useEffect(() => {
+    if (parts < 1) return;
+    document.documentElement.dataset.choreography = String(parts);
+  }, [parts]);
+  useEffect(
+    () => () => {
+      delete document.documentElement.dataset.choreography;
+    },
+    [],
+  );
+
   const travels = parts >= 1;
   const arrives = parts >= 2;
   const drifts = parts >= 3;

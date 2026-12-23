@@ -92,3 +92,45 @@ describe("the driver's keydown listener", () => {
     expect(keys.live()).toBe(0);
   });
 });
+
+describe("the loader's writes", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    Object.defineProperty(document, "fonts", { value: { ready: new Promise(() => {}) }, configurable: true });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("touch the page only when what the loader shows has changed, not on every frame", async () => {
+    const opts = options();
+    const counted = { text: 0, attribute: 0 };
+    const { pct, state, track } = opts.elements as unknown as Record<"pct" | "state" | "track", HTMLElement>;
+    for (const target of [pct, state]) {
+      let value = "";
+      Object.defineProperty(target, "textContent", {
+        configurable: true,
+        get: () => value,
+        set: (next: string) => {
+          counted.text += 1;
+          value = next;
+        },
+      });
+    }
+    const setAttribute = track.setAttribute.bind(track);
+    track.setAttribute = (name: string, value: string) => {
+      counted.attribute += 1;
+      setAttribute(name, value);
+    };
+    const { gsap } = await import("@/lib/motion/gsap");
+    const driver = startDriver(opts);
+    const tick = vi.mocked(gsap.ticker.add).mock.calls.at(-1)![0] as (time: number, delta: number) => void;
+    tick(0, 16);
+    const once = { ...counted };
+    for (let frame = 1; frame <= 10; frame += 1) tick(frame * 16, 16);
+    // The progress has not moved, so neither has anything the loader shows.
+    expect(counted).toEqual(once);
+    driver.dispose();
+  });
+});

@@ -99,6 +99,7 @@ export function startDriver(options: DriverOptions): Driver {
   let faded = false;
   let lift: { from: ScreenRect; to: DOMRect | null } | null = null;
   let last = "";
+  let shownPercent = -1;
   let frame = 0;
   /** Set once the input listeners are attached (below); land() lets go of them. */
   let detachInput = () => {};
@@ -126,12 +127,18 @@ export function startDriver(options: DriverOptions): Driver {
     const progress = manual() ?? run.progress();
     const percent = Math.round(Math.min(100, Math.max(0, progress)));
 
-    elements.fill.style.width = `${percent}%`;
-    elements.pct.textContent = `${percent}%`;
-    elements.track.setAttribute("aria-valuenow", String(percent));
-    elements.state.textContent = percent >= 100 ? "Ready" : "Loading";
-    elements.loader.dataset.shown = String(pose.loaderShown);
-    elements.skip.dataset.shown = String(skipArmed && pose.loaderShown && !landing);
+    // The page is touched only when what the loader shows has changed, not on every frame.
+    if (percent !== shownPercent) {
+      shownPercent = percent;
+      elements.fill.style.width = `${percent}%`;
+      elements.pct.textContent = `${percent}%`;
+      elements.track.setAttribute("aria-valuenow", String(percent));
+      elements.state.textContent = percent >= 100 ? "Ready" : "Loading";
+    }
+    const loaderShown = String(pose.loaderShown);
+    if (elements.loader.dataset.shown !== loaderShown) elements.loader.dataset.shown = loaderShown;
+    const skipShown = String(skipArmed && pose.loaderShown && !landing);
+    if (elements.skip.dataset.shown !== skipShown) elements.skip.dataset.shown = skipShown;
 
     const key = `${sequence.phase}|${sequence.done}|${percent}`;
     if (key !== last) {

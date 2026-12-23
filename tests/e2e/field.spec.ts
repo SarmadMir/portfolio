@@ -102,6 +102,28 @@ test.describe("the field", () => {
     await context.close();
   });
 
+  test("a relayout hands the stage the new field without taking the old one away first", async ({ page }) => {
+    // Taking it away (field: null) unmounts the layer in the worker, which deletes and recompiles its shader.
+    await page.addInitScript(() => {
+      const told = { field: 0, none: 0 };
+      (window as unknown as { __told: typeof told }).__told = told;
+      const post = Worker.prototype.postMessage;
+      Worker.prototype.postMessage = function (this: Worker, message: unknown, ...rest: unknown[]) {
+        const patch = (message as { type?: string; patch?: { field?: unknown } }).type === "state" ? (message as { patch: { field?: unknown } }).patch : undefined;
+        if (patch && "field" in patch) told[patch.field ? "field" : "none"] += 1;
+        return (post as (...args: unknown[]) => void).call(this, message, ...rest);
+      } as typeof Worker.prototype.postMessage;
+    });
+    await page.goto("/");
+    await expect(page.locator(READY)).toHaveCount(1, { timeout: 15_000 });
+    const told = () => page.evaluate(() => ({ ...(window as unknown as { __told: { field: number; none: number } }).__told }));
+    await expect.poll(async () => (await told()).field).toBeGreaterThan(0);
+    const before = await told();
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await expect.poll(async () => (await told()).field).toBeGreaterThan(before.field);
+    expect((await told()).none).toBe(0);
+  });
+
   test("the formations have a stage to gather around before the games load", async ({ page }) => {
     await page.goto("/");
     for (const name of ["arc", "lattice"]) {

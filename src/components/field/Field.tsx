@@ -143,13 +143,14 @@ export function Field() {
 
   const data = useMemo(() => (layoutKey ? buildField(JSON.parse(layoutKey) as FieldLayout) : null), [layoutKey]);
 
+  // A new layout replaces the field in place: taking it away first would unmount the layer in the
+  // worker between the two messages, and delete and recompile its shader on every relayout.
+  useEffect(() => {
+    if (data) stage.set({ field: data });
+  }, [data]);
   // The field is the home page's. The stage is the whole app's, so when this page goes (or is hidden
   // by a navigation, which keeps it mounted but runs this cleanup) the particles go with it.
-  useEffect(() => {
-    if (!data) return;
-    stage.set({ field: data });
-    return () => stage.set({ field: null });
-  }, [data]);
+  useEffect(() => () => stage.set({ field: null }), []);
 
   useEffect(() => {
     const [far, near, live] = colourKey.split("|");

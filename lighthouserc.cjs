@@ -14,6 +14,13 @@
  * the LCP it observed always equalled first paint; with the throttle really
  * applied LCP is measured and stays within about 50 ms run to run.
  *
+ * WebGL. A runner's Chrome may have no GPU and, since Chrome 159 here, no
+ * software fallback unless asked: the stage then fails, three is loaded for
+ * nothing and the boot waits for it, and the run measures that path instead of
+ * the page (TBT 307 ms on 2026-12-24). --enable-unsafe-swiftshader gives it
+ * WebGL in software again, and a console error fails the run, so a run that
+ * lost WebGL says so instead of passing or failing on the wrong path.
+ *
  * §9 budget                     asserted as
  * LCP < 2.5 s                   largest-contentful-paint ≤ 2500 ms
  * CLS < 0.1                     cumulative-layout-shift ≤ 0.1
@@ -36,13 +43,16 @@ module.exports = {
       startServerReadyTimeout: 60_000,
       url: [`http://localhost:${PORT}/`],
       numberOfRuns: 5,
-      settings: { throttlingMethod: "devtools" }, // see the note on throttling above
+      // Throttling: see the note above. WebGL: see the note on SwiftShader above.
+      settings: { throttlingMethod: "devtools", chromeFlags: "--enable-unsafe-swiftshader" },
     },
     assert: {
       assertions: {
         "largest-contentful-paint": ["error", { maxNumericValue: 2500, ...median }],
         "cumulative-layout-shift": ["error", { maxNumericValue: 0.1, ...median }],
         "total-blocking-time": ["error", { maxNumericValue: 200, ...median }],
+        // A run without WebGL logs three's errors: it would be measuring the fallback, not the page.
+        "errors-in-console": ["error", { maxLength: 0 }],
       },
     },
     upload: {

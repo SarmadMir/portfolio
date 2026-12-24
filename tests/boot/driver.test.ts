@@ -134,3 +134,65 @@ describe("the loader's writes", () => {
     driver.dispose();
   });
 });
+
+describe("giving the page back", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    Object.defineProperty(document, "fonts", { value: { ready: new Promise(() => {}) }, configurable: true });
+  });
+  afterEach(() => {
+    document.body.replaceChildren();
+    document.documentElement.removeAttribute("data-boot");
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  /** A site run over a page with one block of content; it lands on its own. */
+  async function landedRun() {
+    const page = document.createElement("main");
+    const opts = options({ variant: "site" });
+    document.body.append(page, opts.elements.root as HTMLElement);
+    const inertWhenDone: boolean[] = [];
+    vi.mocked(opts.onStage).mockImplementation((stage) => {
+      if (stage === "done") inertWhenDone.push(page.inert);
+    });
+    const { gsap } = await import("@/lib/motion/gsap");
+    const driver = startDriver(opts);
+    expect(page.inert).toBe(true);
+    (opts.run.rig.sequence as { phase: string }).phase = "landed";
+    const tick = vi.mocked(gsap.ticker.add).mock.calls.at(-1)![0] as (time: number, delta: number) => void;
+    tick(0, 16);
+    return { page, driver, inertWhenDone };
+  }
+
+  it("happens in a task of its own after the landing frame: releasing inert restyles the whole page", async () => {
+    const { page, driver, inertWhenDone } = await landedRun();
+    // The landing frames run (two animation frames), then the task after them.
+    await vi.advanceTimersByTimeAsync(100);
+    expect(document.documentElement.getAttribute("data-boot")).toBe("done");
+    expect(inertWhenDone).toEqual([true]);
+    expect(page.inert).toBe(false);
+    driver.dispose();
+  });
+
+  it("still happens when the driver is disposed between the landing frame and that task", async () => {
+    const page = document.createElement("main");
+    const opts = options({ variant: "site" });
+    document.body.append(page, opts.elements.root as HTMLElement);
+    const { gsap } = await import("@/lib/motion/gsap");
+    const driver = startDriver(opts);
+    let inertAfterDispose: boolean | null = null;
+    // The component unmounts as the landing frame reports "done", before the task after it runs.
+    vi.mocked(opts.onStage).mockImplementation((stage) => {
+      if (stage !== "done") return;
+      driver.dispose();
+      inertAfterDispose = page.inert;
+    });
+    (opts.run.rig.sequence as { phase: string }).phase = "landed";
+    const tick = vi.mocked(gsap.ticker.add).mock.calls.at(-1)![0] as (time: number, delta: number) => void;
+    tick(0, 16);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(inertAfterDispose).toBe(false);
+    expect(page.inert).toBe(false);
+  });
+});

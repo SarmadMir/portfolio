@@ -101,6 +101,7 @@ export function startDriver(options: DriverOptions): Driver {
   let last = "";
   let shownPercent = -1;
   let frame = 0;
+  let giveBack = 0;
   /** Set once the input listeners are attached (below); land() lets go of them. */
   let detachInput = () => {};
 
@@ -214,7 +215,6 @@ export function startDriver(options: DriverOptions): Driver {
   function finish(): void {
     if (disposed || finished) return;
     finished = true;
-    releasePage();
     const items = arrivalItems();
     if (!reduced) holdItems(items);
     if (variant === "site") {
@@ -227,6 +227,9 @@ export function startDriver(options: DriverOptions): Driver {
     onStage("done");
     // The arrival outlives the driver: it is a short tween on the page's own items and clears itself.
     arrive(items, tokens, reduced);
+    // Releasing inert restyles the whole page, so it gets a task of its own rather than lengthening the frame
+    // that lands (the arrival's reads above would otherwise force that restyle inside it).
+    giveBack = window.setTimeout(releasePage, 0);
   }
 
   function skip(): void {
@@ -264,8 +267,11 @@ export function startDriver(options: DriverOptions): Driver {
       disposed = true;
       gsap.ticker.remove(tick);
       window.clearTimeout(skipTimer);
+      window.clearTimeout(giveBack);
       cancelAnimationFrame(frame);
       detach();
+      // Landed, but the page had not been given back yet.
+      if (finished) releasePage();
       if (!finished) {
         // Cut short (the route was hidden or left): leave the page as it would be landed.
         releasePage();

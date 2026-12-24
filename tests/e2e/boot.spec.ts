@@ -134,6 +134,38 @@ test.describe("while the boot runs", () => {
   });
 });
 
+test.describe("landing", () => {
+  test("the landing frame restyles the boot's own elements, not the page: the page is given back in a task of its own", async ({ page }) => {
+    // Counted in elements, not milliseconds, so it holds on any machine. A whole-page restyle in the frame that
+    // lands is a long task; with a short boot it falls inside the window Lighthouse measures blocking time in.
+    await page.addInitScript(() => {
+      new MutationObserver(() => {
+        if (document.documentElement.dataset.boot === "done" && !performance.getEntriesByName("boot-done").length) performance.mark("boot-done");
+      }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-boot"] });
+    });
+    const browser = page.context().browser()!;
+    await browser.startTracing(page, { categories: ["toplevel", "devtools.timeline", "disabled-by-default-devtools.timeline", "blink.user_timing"] });
+    await page.goto("/");
+    await expect(html(page)).toHaveAttribute("data-boot", "done", { timeout: 30_000 });
+    await expect(page.locator("[inert]")).toHaveCount(0);
+    const total = await page.evaluate(() => document.querySelectorAll("*").length);
+    const trace = JSON.parse((await browser.stopTracing()).toString()) as { traceEvents: TraceEvent[] };
+    type TraceEvent = { name: string; ph: string; ts: number; dur?: number; pid: number; tid: number; args?: { elementCount?: number } };
+    const events = trace.traceEvents;
+    const mark = events.find((event) => event.name === "boot-done")!;
+    expect(mark).toBeTruthy();
+    const onMain = (event: TraceEvent) => event.pid === mark.pid && event.tid === mark.tid;
+    const task = events.find(
+      (event) => onMain(event) && event.ph === "X" && /RunTask/.test(event.name) && event.ts <= mark.ts && mark.ts <= event.ts + (event.dur ?? 0),
+    )!;
+    expect(task).toBeTruthy();
+    const restyled = events
+      .filter((event) => onMain(event) && event.name === "UpdateLayoutTree" && event.ts >= task.ts && event.ts <= task.ts + (task.dur ?? 0))
+      .reduce((sum, event) => sum + (event.args?.elementCount ?? 0), 0);
+    expect(restyled, `elements restyled in the landing task, of ${total}`).toBeLessThan(total / 4);
+  });
+});
+
 test.describe("when something the boot needs is missing", () => {
   test("session storage refused: the boot still lands, and the page works", async ({ page }) => {
     await page.addInitScript(() => {

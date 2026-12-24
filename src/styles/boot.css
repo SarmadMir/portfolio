@@ -6,9 +6,13 @@
  *   done      the page is showing; set before first paint when the session has seen the boot
  */
 
-/* While the boot runs, the stage's canvas sits at z-boot, above the veil (z-scrim); the overlay is above it. */
-html[data-boot="running"],
-html[data-boot="fading"] {
+/*
+ * While the boot runs, the stage's canvas sits at z-boot, above the veil (z-scrim); the overlay is above it.
+ * Set on the canvas, not on <html>: a custom property on the root is inherited by every element, so changing
+ * data-boot would restyle the whole page in the frame that lands.
+ */
+html[data-boot="running"] [data-boot-canvas],
+html[data-boot="fading"] [data-boot-canvas] {
   --canvas-z: var(--z-boot);
 }
 

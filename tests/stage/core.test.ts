@@ -19,10 +19,14 @@ vi.mock("@react-three/fiber", () => ({
   }),
 }));
 vi.mock("@/lib/stage/StageRoot", () => ({ StageRoot: () => null }));
+const webgl = { here: true };
+vi.mock("@/lib/stage/webgl", () => ({ canMakeWebGL: () => webgl.here }));
 
 describe("the stage's root", () => {
   beforeEach(() => {
     configured.length = 0;
+    webgl.here = true;
+    vi.resetModules();
   });
 
   it("stays on demand when the page is resized, so the frame driver keeps deciding when to draw", async () => {
@@ -34,5 +38,14 @@ describe("the stage's root", () => {
     expect(configured).toHaveLength(3);
     for (const options of configured) expect(options.frameloop).toBe("demand");
     expect(configured[2]).toMatchObject({ size: { width: 375, height: 812 }, dpr: 3 });
+  });
+
+  it("says it failed where no WebGL context can be made, without making a renderer (so three never tries and logs)", async () => {
+    webgl.here = false;
+    const { handle } = await import("@/lib/stage/core");
+    const reply = vi.fn();
+    handle({ type: "init", canvas: {} as HTMLCanvasElement, width: 1440, height: 900, dpr: 2 }, reply);
+    expect(reply).toHaveBeenCalledWith({ type: "failed" });
+    expect(configured).toHaveLength(0);
   });
 });

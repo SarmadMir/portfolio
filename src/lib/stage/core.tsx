@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { inputs } from "./inputs";
 import type { FromStage, StageSize, ToStage } from "./protocol";
 import { StageRoot } from "./StageRoot";
+import { canMakeWebGL } from "./webgl";
 
 /**
  * The renderer: three and R3F, drawing into the page's one canvas. This module
@@ -34,6 +35,8 @@ export function handle(message: ToStage, reply: (message: FromStage) => void): v
       if (root) return;
       // No WebGL here (three throws as the renderer is made): say so, so nothing waits for a frame.
       const failed = () => reply({ type: "failed" });
+      // Asked first, so three does not try (and log an error for each try) where no context can be made.
+      if (!canMakeWebGL()) return failed();
       try {
         const created = createRoot<Surface>(message.canvas);
         root = created;

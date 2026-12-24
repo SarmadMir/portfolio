@@ -6,6 +6,7 @@ import { fieldSignals } from "@/components/field/signals";
 import { useReducedMotion } from "@/lib/motion/useReducedMotion";
 import { stage, type StageStatus } from "./client";
 import type { FromStage, StageFrame, StageSize, ToStage } from "./protocol";
+import { canMakeWebGL } from "./webgl";
 
 /** The canvas is drawn at the device's pixel ratio, between 1 and 2. */
 const size = (): StageSize => ({
@@ -28,7 +29,9 @@ let worker: Worker | null = null;
  * A worker can accept a canvas and still be unable to draw on it (Safari 16
  * has OffscreenCanvas but no WebGL in workers), or its script can fail to
  * load. The canvas is gone by then, so `refused` asks for a new one to start
- * again on the page. If the page cannot draw either, the stage has failed.
+ * again on the page. If the page cannot draw either, the stage has failed: that
+ * is asked before three is loaded here, so a browser with no WebGL at all never
+ * parses and runs three on the page's thread.
  */
 function start(canvas: HTMLCanvasElement, inWorker: boolean, refused: () => void) {
   const reply = (message: FromStage) => stage.hear(message);
@@ -60,6 +63,10 @@ function start(canvas: HTMLCanvasElement, inWorker: boolean, refused: () => void
     return;
   }
 
+  if (!canMakeWebGL()) {
+    reply({ type: "failed" });
+    return;
+  }
   import("./core")
     .then(({ handle }) => {
       handle({ type: "init", canvas, ...size() }, reply);

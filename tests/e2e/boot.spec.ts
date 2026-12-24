@@ -215,6 +215,39 @@ test.describe("when something the boot needs is missing", () => {
     await expectLanded(page);
   });
 
+  test("no WebGL in the worker or on the page (no GPU, no software fallback): three never tries, and the boot lets go", async ({ page }) => {
+    // Find the stage's worker script, then serve it with WebGL taken away inside the worker; take it away on the page too.
+    await page.goto("/");
+    await expect.poll(() => page.workers().length).toBe(1);
+    const workerScript = page.workers()[0].url().split("#")[0];
+    await page.route(workerScript, async (route) => {
+      const response = await route.fetch();
+      const stub =
+        "{const real=OffscreenCanvas.prototype.getContext;OffscreenCanvas.prototype.getContext=function(kind,...rest){return /webgl/.test(kind)?null:real.call(this,kind,...rest)}}\n";
+      await route.fulfill({ response, body: stub + (await response.text()) });
+    });
+    await page.addInitScript(() => {
+      const real = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+        return /webgl/.test(kind) ? null : (real as (...args: unknown[]) => unknown).call(this, kind, ...rest);
+      } as typeof real;
+    });
+    // three logs an error each time it fails to make its renderer, in the worker and on the page.
+    const problems: string[] = [];
+    const listen = (message: { type(): string; text(): string }) => {
+      if (message.type() === "error") problems.push(message.text());
+    };
+    page.on("console", listen);
+    page.on("worker", (worker) => worker.on("console", listen));
+    page.on("pageerror", (error) => problems.push(error.message));
+    await page.evaluate(() => sessionStorage.clear());
+    await page.reload();
+    await expect(html(page)).toHaveAttribute("data-boot", "done", { timeout: 8_000 });
+    await expect(page.locator("canvas")).toHaveAttribute("data-stage", "failed");
+    await expectLanded(page);
+    expect(problems).toEqual([]);
+  });
+
   test("nothing can draw: the page does not wait behind the veil", async ({ page }) => {
     await page.addInitScript(() => {
       delete (HTMLCanvasElement.prototype as { transferControlToOffscreen?: unknown }).transferControlToOffscreen;

@@ -1,4 +1,4 @@
-import { validateContact, type ContactErrors, type ContactValues } from "@/lib/contact";
+import { CONTACT_LIMITS, validateContact, type ContactErrors, type ContactValues } from "@/lib/contact";
 import { createRateLimiter } from "@/lib/rate-limit";
 
 /**
@@ -20,8 +20,12 @@ import { createRateLimiter } from "@/lib/rate-limit";
 
 const limiter = createRateLimiter({ limit: 5, windowMs: 10 * 60 * 1000 });
 const PROVIDER_TIMEOUT_MS = 8000;
-/** A message is a few hundred characters; nothing this form sends comes near 16 KB. */
-const MAX_BODY_BYTES = 16 * 1024;
+/**
+ * The longest valid message, written the most expensive way, and a little room: a form post writes each
+ * character outside ASCII as up to three %XX escapes (9 bytes for one UTF-16 unit), so 5,520 characters of
+ * Chinese or Urdu come to about 50 KB. Anything larger cannot be a valid message.
+ */
+const MAX_BODY_BYTES = (CONTACT_LIMITS.name + CONTACT_LIMITS.email + CONTACT_LIMITS.message) * 9 + 1024;
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");
 const fail = (status: number, error: string, headers?: HeadersInit) => Response.json({ ok: false, error }, { status, headers });

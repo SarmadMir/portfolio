@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/contact/route";
+import { CONTACT_LIMITS } from "@/lib/contact";
 
 const ORIGIN = "https://sarmadmir.dev";
 const good = { name: "Ada Lovelace", email: "ada@example.com", message: "A site for the engine, by June." };
@@ -234,7 +235,7 @@ describe("POST /api/contact, a form post (no script)", () => {
     const malformed = form(good);
     malformed.headers.set("content-length", "abc");
     goes(await POST(malformed), "/contact/not-sent");
-    const big = form({ ...good, message: "x".repeat(17 * 1024) });
+    const big = form({ ...good, message: "x".repeat(64 * 1024) });
     big.headers.delete("content-length");
     goes(await POST(big), "/contact/not-sent");
     expect(fetchMock).not.toHaveBeenCalled();
@@ -253,12 +254,28 @@ describe("POST /api/contact, a form post (no script)", () => {
 });
 
 describe("POST /api/contact, body size", () => {
-  const big = "x".repeat(17 * 1024);
+  // Past any valid message however it is written: the longest valid one is 5,520 characters, at most 9 bytes each.
+  const big = "x".repeat(64 * 1024);
+
+  it("takes the longest valid message in any script, as a form post and as JSON", async () => {
+    // Each of these characters is 3 bytes in UTF-8, and a form post writes each byte as a %XX escape.
+    const longest = {
+      name: "名".repeat(CONTACT_LIMITS.name),
+      email: `${"a".repeat(CONTACT_LIMITS.email - 12)}@example.com`,
+      message: "語".repeat(CONTACT_LIMITS.message),
+    };
+    const form = new URLSearchParams(longest).toString();
+    expect(form.length).toBeGreaterThan(16 * 1024);
+    const asForm = await POST(post(null, { type: "application/x-www-form-urlencoded", raw: form }));
+    expect(asForm.status).toBe(303);
+    expect(asForm.headers.get("location")).toBe("/contact/sent");
+    expect((await POST(post(longest))).status).toBe(200);
+  });
 
   // JSON callers get the status; a form post gets the not-sent page (303), tested with the form posts.
   const refused = (type: string) => (type === "application/json" ? 413 : 303);
 
-  it("answers 413 before parsing when content-length is over 16 KB", async () => {
+  it("answers 413 before parsing when content-length is over the limit", async () => {
     for (const type of ["application/json", "application/x-www-form-urlencoded"]) {
       const request = post(good, { type });
       request.headers.set("content-length", String(20 * 1024 * 1024));
@@ -271,7 +288,7 @@ describe("POST /api/contact, body size", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("answers 413 when the text is over 16 KB although content-length is missing", async () => {
+  it("answers 413 when the text is over the limit although content-length is missing", async () => {
     for (const [type, raw] of [
       ["application/json", JSON.stringify({ ...good, message: big })],
       ["application/x-www-form-urlencoded", new URLSearchParams({ ...good, message: big }).toString()],
@@ -283,7 +300,7 @@ describe("POST /api/contact, body size", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("stops reading a streamed body over 16 KB that declares no length, and cancels the stream", async () => {
+  it("stops reading a streamed body over the limit that declares no length, and cancels the stream", async () => {
     let cancelled = false;
     let pulled = 0;
     const stream = new ReadableStream<Uint8Array>({

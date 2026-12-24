@@ -17,7 +17,7 @@ const replay = (page: Page) => page.getByRole("button", { name: "Replay" });
 async function holdAtZero(page: Page) {
   await slider(page).fill("0");
   await replay(page).click();
-  await expect(status(page)).toHaveText("turn 0 of 12");
+  await expect(status(page)).toHaveText("turn 0 of 2");
 }
 
 async function expectLanded(page: Page) {
@@ -49,9 +49,9 @@ test.describe("full motion", () => {
     await page.goto("/lab/cube");
     await holdAtZero(page);
     await slider(page).fill("50");
-    await expect(status(page)).toHaveText("turn 6 of 12", { timeout: 20_000 });
+    await expect(status(page)).toHaveText("turn 1 of 2", { timeout: 20_000 });
     await slider(page).fill("10");
-    await expect(status(page)).toHaveText("turn 1 of 12", { timeout: 20_000 });
+    await expect(status(page)).toHaveText("turn 0 of 2", { timeout: 20_000 });
     await expect(page.locator("html")).toHaveAttribute("data-boot", "running");
     await expect(page.locator("canvas")).toHaveCount(1);
   });

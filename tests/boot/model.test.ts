@@ -55,18 +55,18 @@ describe("the cube", () => {
 });
 
 describe("the scramble", () => {
-  it("is twelve quarter turns of any of the nine layers", () => {
+  it("is two quarter turns, each of a layer that carries part of the front face", () => {
     const moves = scramble(7);
-    expect(moves).toHaveLength(12);
+    expect(moves).toHaveLength(2);
     for (const move of moves) {
       expect([0, 1, 2]).toContain(move.axis);
       expect([-1, 0, 1]).toContain(move.layer);
       expect([-1, 1]).toContain(move.turns);
     }
-    // Across many seeds every layer, middle slices included, comes up.
+    // Across many seeds every such layer comes up: the three columns, the three rows (middle slices included) and the face itself.
     const seen = new Set<string>();
     for (let seed = 1; seed <= 100; seed += 1) for (const move of scramble(seed)) seen.add(`${move.axis}:${move.layer}`);
-    expect(seen.size).toBe(9);
+    expect([...seen].sort()).toEqual(["0:-1", "0:0", "0:1", "1:-1", "1:0", "1:1", "2:1"]);
   });
 
   it("is the same for the same seed and differs between seeds", () => {
@@ -74,10 +74,10 @@ describe("the scramble", () => {
     expect(scramble(7)).not.toEqual(scramble(8));
   });
 
-  it("turns along x or y on every third move, so the front face is always disturbed", () => {
+  it("moves part of the mark on every turn: a column, a row, or the front face itself", () => {
     for (let seed = 1; seed <= 200; seed += 1) {
       scramble(seed).forEach((move, index) => {
-        if (index % 3 === 0) expect(move.axis, `seed ${seed}, move ${index}`).not.toBe(2);
+        expect(move.axis !== 2 || move.layer === 1, `seed ${seed}, move ${index}`).toBe(true);
       });
     }
   });
@@ -102,9 +102,9 @@ describe("the solution", () => {
   it("is the scramble inverted, last move first", () => {
     const moves = scramble(3);
     const solution = solutionFor(moves);
-    expect(solution).toHaveLength(12);
-    expect(solution[0]).toEqual(invert(moves[11]));
-    expect(solution[11]).toEqual(invert(moves[0]));
+    expect(solution).toHaveLength(2);
+    expect(solution[0]).toEqual(invert(moves[1]));
+    expect(solution[1]).toEqual(invert(moves[0]));
   });
 
   it("solves the scrambled cube, and not before its last turn", () => {

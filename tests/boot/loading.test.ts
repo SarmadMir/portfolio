@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MILESTONES, STALL_LIMIT_MS, loadProgress, stalled, type Milestones } from "@/components/boot/loading";
+import { SCRAMBLE_LENGTH } from "@/components/boot/model";
+import { targetTurns } from "@/components/boot/timeline";
 
 const none = (): Milestones => ({ fonts: false, chunk: false, canvas: false, texture: false, field: false });
 
@@ -21,11 +23,11 @@ describe("load progress", () => {
     expect(loadProgress(some)).toBeLessThan(100);
   });
 
-  it("every turn of twelve is released at a different step: the milestones are fine enough", () => {
+  it("releases the turns at different milestones: the first can play while the load is still coming in", () => {
     // Cumulative weights, in arrival order, must not all jump past the same turn thresholds.
     let sum = 0;
     const steps = Object.values(MILESTONES).map((weight) => (sum += weight));
-    expect(new Set(steps.map((step) => Math.floor((step / 100) * 12))).size).toBeGreaterThanOrEqual(4);
+    expect(new Set(steps.map((step) => targetTurns(step, SCRAMBLE_LENGTH))).size).toBe(SCRAMBLE_LENGTH + 1);
   });
 });
 

@@ -25,7 +25,12 @@ export interface Cubie {
   readonly orientation: Mat3;
 }
 
-export const SCRAMBLE_LENGTH = 12;
+/**
+ * Two turns. The stages after the solve are fixed by the design system's tokens (240 + 480 + 480 + 960 + 960 ms)
+ * and the boot must land under 4 s on a fast network (brief §9), so two 240 ms turns are what fit with room
+ * for the load itself.
+ */
+export const SCRAMBLE_LENGTH = 2;
 
 const IDENTITY: Mat3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
@@ -112,15 +117,26 @@ function random(seed: number): () => number {
   };
 }
 
-/** Moves 0, 3, 6, 9 turn a layer along x or y, so the front face is always disturbed. */
-const FRONT_BIAS_EVERY = 3;
+/**
+ * The layers that carry part of the front face (the mark): the three columns (x), the three rows (y),
+ * and the face itself (z = 1). Turning any other layer would not show, since the scramble shows only
+ * through the mark.
+ */
+const FACE_LAYERS: readonly Pick<Move, "axis" | "layer">[] = [
+  { axis: 0, layer: -1 },
+  { axis: 0, layer: 0 },
+  { axis: 0, layer: 1 },
+  { axis: 1, layer: -1 },
+  { axis: 1, layer: 0 },
+  { axis: 1, layer: 1 },
+  { axis: 2, layer: 1 },
+];
 
 /**
- * Seeded quarter turns, the prototype's rules: any of the nine layers, either
- * way, and every third turn along x or y so the front face (the mark) is
- * visibly broken up. Stricter than the prototype in one respect: within a run
- * of turns on one axis a layer is used once, so no turn is undone by a later
- * one and the cube is never solved before its last solving turn.
+ * Seeded quarter turns, either way, each of a layer that carries part of the
+ * mark, so every turn of the solve visibly moves it. Within a run of turns on
+ * one axis a layer is used once, so no turn is undone by a later one and the
+ * cube is never solved before its last solving turn.
  */
 export function scramble(seed: number, length = SCRAMBLE_LENGTH): Move[] {
   const next = random(seed);
@@ -128,11 +144,7 @@ export function scramble(seed: number, length = SCRAMBLE_LENGTH): Move[] {
   const moves: Move[] = [];
   while (moves.length < length) {
     const index = moves.length;
-    const move: Move = {
-      axis: (index % FRONT_BIAS_EVERY === 0 ? pick([0, 1] as const) : pick([0, 1, 2] as const)) as Axis,
-      layer: pick([-1, 0, 1] as const),
-      turns: pick([-1, 1] as const),
-    };
+    const move: Move = { ...pick(FACE_LAYERS), turns: pick([-1, 1] as const) };
     let reused = false;
     for (let back = index - 1; back >= 0 && moves[back].axis === move.axis; back -= 1) {
       if (moves[back].layer === move.layer) reused = true;

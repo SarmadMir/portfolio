@@ -1,7 +1,7 @@
 /**
  * What the boot is actually waiting for. Progress is real: each milestone is a
  * thing that arrived, weighted by how long it usually takes, and the cube's
- * twelve turns are released as their total passes the prototype's thresholds.
+ * turns are released as their total passes each turn's share of 100.
  */
 
 export interface Milestones {

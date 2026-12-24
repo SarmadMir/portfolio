@@ -4,7 +4,7 @@ import { rawRgb, LEGACY_LIGHT_SCALE } from "@/components/boot/colour";
 import { BootCube, type CubePalette } from "@/components/boot/cube-object";
 import { START_ROT, cameraPlan } from "@/components/boot/framing";
 import { KEY_DIRECTION, LIGHT_LEVELS } from "@/components/boot/lighting";
-import { applyMove } from "@/components/boot/model";
+import { applyMove, SCRAMBLE_LENGTH } from "@/components/boot/model";
 import { advanceRig, createRig } from "@/components/boot/rig";
 
 const palette: CubePalette = {
@@ -153,7 +153,7 @@ describe("drawing a frame", () => {
     cube.draw(rig, camera);
     expect(repaint).toHaveBeenCalledTimes(1);
     expect(repaint).toHaveBeenLastCalledWith(50, true);
-    advanceRig(rig, 240 * 12 + 240 + 240, 100, aspect); // into the bend
+    advanceRig(rig, 240 * SCRAMBLE_LENGTH + 240 + 240, 100, aspect); // into the bend
     cube.draw(rig, camera);
     expect(repaint).toHaveBeenCalledTimes(2);
     expect(repaint.mock.calls[1][0]).toBeGreaterThan(50);
@@ -161,7 +161,7 @@ describe("drawing a frame", () => {
 
   it("at the end of the pass the key and ambient are off, the seams and the emissive are the ground", () => {
     const { cube, repaint, rig, camera } = make();
-    advanceRig(rig, 240 * 12 + 240 + 480 + 480 + 960 + 960, 100, aspect);
+    advanceRig(rig, 240 * SCRAMBLE_LENGTH + 240 + 480 + 480 + 960 + 960, 100, aspect);
     cube.draw(rig, camera);
     expect(rig.pose.enter).toBe(1);
     const { ambient, key } = lights(cube);
@@ -184,7 +184,7 @@ describe("drawing a frame", () => {
 
   it("closes the seams to stone over the first half of the pass, then stone and seam to the ground", () => {
     const { cube, rig, camera } = make();
-    const toPass = 240 * 12 + 240 + 480 + 480 + 960;
+    const toPass = 240 * SCRAMBLE_LENGTH + 240 + 480 + 480 + 960;
     advanceRig(rig, toPass + 480, 100, aspect); // halfway through the pass: enter 0.5 on a linear ease
     cube.draw(rig, camera);
     const centre = meshes(cube).find((mesh) => mesh.position.x === 0 && mesh.position.y === 0 && mesh.position.z === 1)!;

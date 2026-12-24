@@ -6,8 +6,8 @@
  *            (reduced motion has one: fade)
  *   landed   the page takes over
  *
- * Time left over when a turn or a stage ends carries into the next, so twelve
- * turns take exactly twelve turn durations at any frame rate. A stalled load
+ * Time left over when a turn or a stage ends carries into the next, so n turns
+ * take exactly n turn durations at any frame rate. A stalled load
  * stalls the cube: with no target above `done` nothing moves.
  */
 

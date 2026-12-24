@@ -78,18 +78,27 @@ test.describe("a first visit", () => {
     // The shortest stage lasts a quarter of a second: each change of phase is recorded in the page, so none is missed.
     await page.addInitScript(() => {
       const phases: string[] = [];
-      (window as unknown as { __phases: string[] }).__phases = phases;
+      const turns: number[] = [];
+      Object.assign(window, { __phases: phases, __turns: turns });
       new MutationObserver(() => {
-        const phase = document.querySelector("[data-boot-overlay]")?.getAttribute("data-phase");
+        const overlay = document.querySelector("[data-boot-overlay]");
+        const phase = overlay?.getAttribute("data-phase");
         if (phase && phases.at(-1) !== phase) phases.push(phase);
-      }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-phase"] });
+        const done = Number(overlay?.getAttribute("data-done") ?? NaN);
+        if (!Number.isNaN(done) && turns.at(-1) !== done) turns.push(done);
+      }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-phase", "data-done"] });
     });
     await page.goto("/");
     await expect(html(page)).toHaveAttribute("data-boot", "done", { timeout: 120_000 });
     await expectLanded(page);
     // It went through the whole sequence, in order.
-    const phases = await page.evaluate(() => (window as unknown as { __phases: string[] }).__phases);
+    const { phases, turns } = await page.evaluate(() => {
+      const record = window as unknown as { __phases: string[]; __turns: number[] };
+      return { phases: record.__phases, turns: record.__turns };
+    });
     expect(phases.slice(0, 6)).toEqual(["solving", "hold", "bend", "settle", "square", "pass"]);
+    // Two turns, one at a time: with the stages after the solve fixed by the tokens, that is what keeps it under 4 s.
+    expect(turns).toEqual([0, 1, 2]);
     expect(problems).toEqual([]);
   });
 
@@ -161,6 +170,8 @@ test.describe("when something the boot needs is missing", () => {
         "{const real=OffscreenCanvas.prototype.getContext;OffscreenCanvas.prototype.getContext=function(kind,...rest){return /webgl/.test(kind)?null:real.call(this,kind,...rest)}}\n";
       await route.fulfill({ response, body: stub + (await response.text()) });
     });
+    // The first run may have landed by now (it is under 4 s) and marked the session: the reload must be a first visit too.
+    await page.evaluate(() => sessionStorage.clear());
     await page.reload();
     await expect(html(page)).toHaveAttribute("data-boot", "running");
     await expect.poll(() => served).toBe(1);

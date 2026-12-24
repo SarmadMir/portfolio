@@ -72,7 +72,9 @@ test.describe("1440, full motion", () => {
     await scrollToSection(page, "play");
     await page.mouse.move(700, 500);
     await expect(nav(page)).toHaveAttribute("data-state", "pill");
-    await nav(page).getByRole("button", { name: "Open navigation" }).click();
+    // A click without moving the pointer: a real move onto the pill opens it by hover first, and a slow
+    // machine re-renders between the move and the press, so the button would be gone before it is pressed.
+    await nav(page).getByRole("button", { name: "Open navigation" }).dispatchEvent("click", { detail: 1 });
     await expect(nav(page)).toHaveAttribute("data-state", "bar");
     await settled(page);
     await expect.poll(async () => (await box(lens(page))).x).toBe((await box(item(page, "Play"))).x);

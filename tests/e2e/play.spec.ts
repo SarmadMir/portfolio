@@ -382,19 +382,41 @@ test.describe("375, a finger, motion on: the page scrolls past the games until o
   test("a swipe that starts on the basketball game scrolls the page while its story runs; once played, the game takes the finger", async ({ page, context }) => {
     await page.goto("/");
     await expect(page.locator('[data-beat="basketball"]')).toHaveAttribute("data-story", "on", { timeout: 15_000 });
-    await toStory(page, "basketball", 0.4);
-    await expect(page.locator('[data-game="basketball"] canvas')).toHaveAttribute("data-demo", /.+/, { timeout: 10_000 });
-    const centre = await page.locator('[data-game="basketball"] canvas').evaluate((canvas) => {
-      const rect = canvas.getBoundingClientRect();
-      return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) };
-    });
-    const before = await page.evaluate(() => window.scrollY);
+    // Whether this browser can scroll a page by a synthesized touch at all (some headless builds cannot): a swipe off any game.
     const cdp = await context.newCDPSession(page);
-    await cdp.send("Input.synthesizeScrollGesture", { x: centre.x, y: centre.y, yDistance: -300, gestureSourceType: "touch", speed: 800 });
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before + 100);
+    const swipe = async (x: number, y: number) => {
+      const before = await page.evaluate(() => window.scrollY);
+      await cdp.send("Input.synthesizeScrollGesture", { x, y, yDistance: -300, gestureSourceType: "touch", speed: 800 });
+      await page.waitForTimeout(300);
+      return (await page.evaluate(() => window.scrollY)) - before;
+    };
+    const offGame = await swipe(8, 8);
+
+    await toStory(page, "basketball", 0.4);
+    const canvas = page.locator('[data-game="basketball"] canvas');
+    await expect(canvas).toHaveAttribute("data-demo", /.+/, { timeout: 10_000 });
+
+    // What decides it: nothing from the canvas up to the page stops a vertical pan (touch-action is the intersection of the chain).
+    const blocking = await canvas.evaluate((element) => {
+      const found: string[] = [];
+      for (let at: Element | null = element; at; at = at.parentElement) {
+        const value = getComputedStyle(at).touchAction;
+        if (!(value === "auto" || value === "manipulation" || value.includes("pan-y"))) found.push(`${at.tagName.toLowerCase()}: ${value}`);
+      }
+      return found;
+    });
+    expect(blocking).toEqual([]);
+
+    // And the swipe itself, where synthesized touch scrolls at all.
+    if (offGame > 100) {
+      const box = (await canvas.boundingBox())!;
+      expect(await swipe(Math.round(box.x + box.width / 2), Math.round(box.y + box.height / 2))).toBeGreaterThan(100);
+    } else {
+      test.info().annotations.push({ type: "skipped-step", description: `synthesized touch scrolls nothing here (${offGame}px off the game); the touch-action chain is the check` });
+    }
 
     await startControl(page, "basketball").click();
-    const stage = page.locator('[data-game="basketball"] canvas').locator("..");
+    const stage = canvas.locator("..");
     await expect.poll(() => stage.evaluate((element) => getComputedStyle(element).touchAction)).toBe("none");
   });
 });

@@ -20,7 +20,7 @@ import { Flip } from "@/lib/motion/flip";
 import { gsap } from "@/lib/motion/gsap";
 import { prefersReducedMotion, useReducedMotion } from "@/lib/motion/useReducedMotion";
 import { FLIP_PROPS, RESTING_APEX, bendMark, isTravelling, record, rebased, setLens, shellMotion, travelLens, type BarSnapshot, type LensBox } from "./motion";
-import { currentSection, dockFor, isPastHero, keyTarget, lensTarget, smallBarShown, type SectionTop } from "./taskbar-state";
+import { currentSection, dockFor, isPastHero, keyTarget, lensTarget, smallBarShown, smallControlShown, type SectionTop } from "./taskbar-state";
 import { WORK_WINDOW_EVENT } from "@/components/motion/work-window";
 
 /** The frames' dividing line: the top bar from here up, the bottom bar below. */
@@ -265,22 +265,29 @@ export function Taskbar() {
   useEffect(() => {
     const bar = nav.current;
     if (!bar || reduced) return;
-    // The theme control sits at the top right on its own (ThemeControl.tsx); on the small frame it leaves upwards as the bar leaves downwards.
+    // The theme control sits at the top right on its own (ThemeControl.tsx); on the small frame it leaves upwards as the bar leaves downwards,
+    // and stays away at the bottom of the page (smallControlShown).
     const control = document.querySelector<HTMLElement>("[data-theme-control]");
     const riders = control ? [bar, control] : [bar];
     const wide = window.matchMedia(WIDE_QUERY);
-    let shown = true;
+    let barShown = true;
+    let controlShown = true;
     let lastY = window.scrollY;
-    const show = (next: boolean) => {
-      if (next === shown) return;
-      shown = next;
+    const slide = (rider: HTMLElement, next: boolean, away: () => number) => {
       const motion = shellMotion();
-      const tween = { duration: motion.base, ease: motion.standard, overwrite: true, clearProps: next ? "transform" : "" };
-      const away = bar.offsetHeight + parseFloat(getComputedStyle(bar).bottom) + 4;
-      gsap.to(bar, { ...tween, y: next ? 0 : away });
-      if (control) gsap.to(control, { ...tween, y: next ? 0 : -(control.offsetHeight + parseFloat(getComputedStyle(control).top) + 4) });
+      gsap.to(rider, { duration: motion.base, ease: motion.standard, overwrite: true, clearProps: next ? "transform" : "", y: next ? 0 : away() });
     };
-    const focusInside = () => riders.some((rider) => rider.matches(":focus-visible") || rider.querySelector(":focus-visible") !== null);
+    const showBar = (next: boolean) => {
+      if (next === barShown) return;
+      barShown = next;
+      slide(bar, next, () => bar.offsetHeight + parseFloat(getComputedStyle(bar).bottom) + 4);
+    };
+    const showControl = (next: boolean) => {
+      if (!control || next === controlShown) return;
+      controlShown = next;
+      slide(control, next, () => -(control.offsetHeight + parseFloat(getComputedStyle(control).top) + 4));
+    };
+    const focusIn = (rider: HTMLElement) => rider.matches(":focus-visible") || rider.querySelector(":focus-visible") !== null;
     const onScroll = () => {
       const y = window.scrollY;
       if (wide.matches) {
@@ -288,15 +295,19 @@ export function Taskbar() {
         return;
       }
       const max = document.documentElement.scrollHeight - window.innerHeight;
-      show(smallBarShown({ shown, y, lastY, max, focusInside: focusInside() }));
+      showBar(smallBarShown({ shown: barShown, y, lastY, max, focusInside: riders.some(focusIn) }));
+      if (control) showControl(smallControlShown({ shown: controlShown, y, lastY, max, focusInside: focusIn(control) }));
       lastY = y;
     };
     const onFocus = (event: Event) => {
-      if (!wide.matches && (event.target as Element).matches(":focus-visible")) show(true);
+      if (wide.matches || !(event.target as Element).matches(":focus-visible")) return;
+      showBar(true);
+      if (event.currentTarget === control) showControl(true);
     };
     const onFrame = () => {
-      if (wide.matches && !shown) {
-        shown = true;
+      if (wide.matches && (!barShown || !controlShown)) {
+        barShown = true;
+        controlShown = true;
         gsap.set(riders, { clearProps: "transform" });
       }
     };

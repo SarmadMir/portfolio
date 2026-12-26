@@ -309,6 +309,25 @@ test.describe("375, full motion", () => {
     await expect.poll(() => box(control)).toEqual(rest);
   });
 
+  test("at the end of the page the bar comes back but the theme control does not: it would sit on the contact buttons", async ({ page }) => {
+    await page.goto("/");
+    const control = page.getByRole("button", { name: "Switch to light theme" });
+    const rest = await box(control);
+    const barRest = await box(nav(page));
+    await page.mouse.move(180, 400);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.mouse.wheel(0, 400);
+    await expect(page.locator("html")).not.toHaveClass(/lenis-scrolling/, { timeout: 10_000 });
+    await expect
+      .poll(() => page.evaluate(() => Math.round(document.documentElement.scrollHeight - window.innerHeight - window.scrollY)))
+      .toBeLessThanOrEqual(1);
+    await expect.poll(async () => (await box(nav(page))).y).toBe(barRest.y);
+    await expect.poll(async () => (await box(control)).y + rest.h).toBeLessThanOrEqual(0);
+    // On the way back up it returns.
+    await page.mouse.wheel(0, -300);
+    await expect.poll(() => box(control)).toEqual(rest);
+  });
+
   test("the theme control comes back when focus reaches it", async ({ page }) => {
     await page.goto("/");
     const control = page.getByRole("button", { name: "Switch to light theme" });

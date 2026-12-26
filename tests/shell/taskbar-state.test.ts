@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentSection, dockFor, isPastHero, keyTarget, lensTarget, smallBarShown, type SectionTop } from "@/components/shell/taskbar-state";
+import { currentSection, dockFor, isPastHero, keyTarget, lensTarget, smallBarShown, smallControlShown, type SectionTop } from "@/components/shell/taskbar-state";
 
 describe("which section the visitor is in", () => {
   // Tops of the sections, relative to the viewport, in page order.
@@ -80,6 +80,33 @@ describe("the small frame's bar: hides on the way down, returns on the way up", 
 
   it("is always shown while focus is inside it", () => {
     expect(smallBarShown({ ...base, y: 900, lastY: 500, focusInside: true })).toBe(true);
+  });
+});
+
+describe("the small frame's theme control: goes with the bar, but stays away at the bottom of the page", () => {
+  const base = { shown: true, y: 500, lastY: 500, max: 4000, focusInside: false };
+
+  it("hides and returns with the bar on the way down and up, and is shown at the top", () => {
+    expect(smallControlShown({ ...base, y: 560, lastY: 500 })).toBe(false);
+    expect(smallControlShown({ ...base, shown: false, y: 540, lastY: 560 })).toBe(true);
+    expect(smallControlShown({ ...base, shown: false, y: 10, lastY: 0 })).toBe(true);
+  });
+
+  it("is not shown at the bottom of the page, where the contact buttons and the form sit under it", () => {
+    expect(smallControlShown({ ...base, y: 3990, lastY: 3900 })).toBe(false);
+    expect(smallControlShown({ ...base, shown: false, y: 4000, lastY: 4000 })).toBe(false);
+    // Moving up inside the bottom zone is still the bottom.
+    expect(smallControlShown({ ...base, shown: false, y: 3990, lastY: 4000 })).toBe(false);
+    // Out of it on the way up, it returns.
+    expect(smallControlShown({ ...base, shown: false, y: 3960, lastY: 4000 })).toBe(true);
+  });
+
+  it("is shown at the bottom of the page while focus is in it", () => {
+    expect(smallControlShown({ ...base, shown: false, y: 4000, lastY: 3900, focusInside: true })).toBe(true);
+  });
+
+  it("is shown on a page too short to scroll, where the top and the bottom are the same place", () => {
+    expect(smallControlShown({ ...base, shown: false, y: 0, lastY: 0, max: 0 })).toBe(true);
   });
 });
 

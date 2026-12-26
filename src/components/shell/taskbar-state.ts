@@ -67,6 +67,17 @@ export function smallBarShown({
   return shown;
 }
 
+/**
+ * The theme control under 768px goes and comes back with the bar, except at the
+ * bottom of the page, where the contact buttons and the form sit under its
+ * corner. Focus in it still brings it back.
+ */
+export function smallControlShown(input: Parameters<typeof smallBarShown>[0]): boolean {
+  const { y, max, focusInside } = input;
+  if (!focusInside && y > EDGE_ZONE && y >= max - EDGE_ZONE) return false;
+  return smallBarShown(input);
+}
+
 /** Which of `count` bar items an arrow, Home or End key sends focus to; null for any other key or when focus is not on an item. */
 export function keyTarget(key: string, index: number, count: number): number | null {
   if (index < 0 || count <= 0) return null;

@@ -26,7 +26,7 @@ describe("the rig, full motion", () => {
     expect(config.stages.map((stage) => [stage.name, stage.ms])).toEqual([
       ["hold", 240],
       ["bend", 480],
-      ["settle", 480],
+      ["settle", 240],
       ["square", 960],
       ["pass", 960],
     ]);
@@ -61,9 +61,9 @@ describe("the rig, full motion", () => {
     expect(rig.cubies.map((cubie) => cubie.position)).toEqual(scrambled.map((cubie) => cubie.position));
   });
 
-  it("runs the whole sequence to the landing in 2 turns plus 240 + 480 + 480 + 960 + 960 ms", () => {
+  it("runs the whole sequence to the landing in 2 turns plus 240 + 480 + 240 + 960 + 960 ms", () => {
     const rig = make();
-    const total = 240 * 2 + 240 + 480 + 480 + 960 + 960;
+    const total = 240 * 2 + 240 + 480 + 240 + 960 + 960;
     expect(advanceRig(rig, total - 1, 100, aspect)).toBe(true);
     expect(rig.sequence.phase).toBe("pass");
     expect(advanceRig(rig, 1, 100, aspect)).toBe(false);
@@ -71,7 +71,7 @@ describe("the rig, full motion", () => {
     expect(rig.pose.enter).toBe(1);
   });
 
-  it("fits the brief's 4 s on a fast network: a load that is already in lands in 3.7 s, leaving 300 ms for the load", () => {
+  it("fits the brief's 4 s on a fast network: a load that is already in lands in 3.4 s, leaving 600 ms for the load", () => {
     // In 16 ms frames, as the ticker would run it, with the load complete from the first frame.
     const rig = make();
     let ms = 0;
@@ -80,7 +80,7 @@ describe("the rig, full motion", () => {
       if (ms > 10_000) break;
     }
     expect(rig.sequence.phase).toBe("landed");
-    expect(ms).toBeLessThanOrEqual(3700);
+    expect(ms).toBeLessThanOrEqual(3400);
   });
 
   it("stalls with the load: no progress, no turn, however long it waits", () => {

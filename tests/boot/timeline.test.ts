@@ -93,7 +93,7 @@ describe("after the solve", () => {
       }
       state = next;
     }
-    expect(lengths).toEqual({ hold: 240, bend: 480, settle: 480, square: 960, pass: 960 });
+    expect(lengths).toEqual({ hold: 240, bend: 480, settle: 240, square: 960, pass: 960 });
   });
 
   it("carries leftover time across stages", () => {

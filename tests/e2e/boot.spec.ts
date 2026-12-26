@@ -340,8 +340,8 @@ test.describe("the name is the LCP", () => {
     const last = entries.at(-1)!;
     expect(last.tag).toBe("H1");
     expect(last.text).toBe("Sarmad Mir");
-    // Painted long before the boot ended (the boot is several seconds).
-    expect(last.start).toBeLessThan(landedAt - 3_000);
+    // Painted long before the boot ended (its last turn and stages alone take 3.12 s after the load).
+    expect(last.start).toBeLessThan(landedAt - 2_500);
   });
 });
 

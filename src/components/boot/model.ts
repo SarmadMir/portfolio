@@ -26,7 +26,7 @@ export interface Cubie {
 }
 
 /**
- * Two turns. The stages after the solve are fixed by the design system's tokens (240 + 480 + 480 + 960 + 960 ms)
+ * Two turns. The stages after the solve are fixed by the design system's tokens (240 + 480 + 240 + 960 + 960 ms)
  * and the boot must land under 4 s on a fast network (brief §9), so two 240 ms turns are what fit with room
  * for the load itself.
  */

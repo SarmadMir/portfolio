@@ -161,7 +161,7 @@ describe("drawing a frame", () => {
 
   it("at the end of the pass the key and ambient are off, the seams and the emissive are the ground", () => {
     const { cube, repaint, rig, camera } = make();
-    advanceRig(rig, 240 * SCRAMBLE_LENGTH + 240 + 480 + 480 + 960 + 960, 100, aspect);
+    advanceRig(rig, 240 * SCRAMBLE_LENGTH + 240 + 480 + 240 + 960 + 960, 100, aspect);
     cube.draw(rig, camera);
     expect(rig.pose.enter).toBe(1);
     const { ambient, key } = lights(cube);
@@ -184,7 +184,7 @@ describe("drawing a frame", () => {
 
   it("closes the seams to stone over the first half of the pass, then stone and seam to the ground", () => {
     const { cube, rig, camera } = make();
-    const toPass = 240 * SCRAMBLE_LENGTH + 240 + 480 + 480 + 960;
+    const toPass = 240 * SCRAMBLE_LENGTH + 240 + 480 + 240 + 960;
     advanceRig(rig, toPass + 480, 100, aspect); // halfway through the pass: enter 0.5 on a linear ease
     cube.draw(rig, camera);
     const centre = meshes(cube).find((mesh) => mesh.position.x === 0 && mesh.position.y === 0 && mesh.position.z === 1)!;

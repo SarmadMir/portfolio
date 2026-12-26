@@ -54,14 +54,15 @@ export interface StageTimes {
 
 /**
  * Full motion, after the last turn: hold (duration-base), the bend (duration-slow),
- * hold (duration-slow), the cube squares to the camera and the camera closes on
- * the face (duration-boot), the pass into the face (duration-boot).
+ * hold (duration-base), the cube squares to the camera and the camera closes on
+ * the face (duration-boot), the pass into the face (duration-boot). Both holds
+ * are duration-base so the boot lands under 4 s on a fast network (brief §9).
  */
 export function fullStages({ baseMs, slowMs, bootMs }: StageTimes): Stage[] {
   return [
     { name: "hold", ms: baseMs },
     { name: "bend", ms: slowMs },
-    { name: "settle", ms: slowMs },
+    { name: "settle", ms: baseMs },
     { name: "square", ms: bootMs },
     { name: "pass", ms: bootMs },
   ];
